@@ -673,9 +673,9 @@ function vCrit(){
  for(const g of gs){const L=all.filter(c=>(c.grupo||'Geral')===g);
   h+=`<div class="cgrp"><h3>${esc(g)} <span class="sm mute">(${L.filter(c=>c.ativo!==false).length} ativos)</span></h3>`+L.map((c,i)=>`<div class="crow ${c.ativo===false?'off':''}"><div><b>${esc(c.titulo)}</b><div class="sm mute">${esc(c.descricao||'')}</div>
    <div class="tags"><span class="tag">${esc(TIPOS[c.tipo]||TIPOS.escala)}</span>${(+c.peso||1)>1?`<span class="tag">peso ${c.peso}</span>`:''}<span class="tag">${c.equipes?.length?c.equipes.map(eqNome).map(esc).join(', '):'Todas as equipes'}</span>${c.ativo===false?'<span class="tag dr">Desativado</span>':''}</div></div>
-   ${adm?`<div class="ac"><button class="btn q ic" data-mv="${esc(c.id)}" data-d="-1" aria-label="Subir ${esc(c.titulo)}" ${i===0?'disabled':''}>↑</button><button class="btn q ic" data-mv="${esc(c.id)}" data-d="1" aria-label="Descer ${esc(c.titulo)}" ${i===L.length-1?'disabled':''}>↓</button><button class="btn q" data-editk="${esc(c.id)}">Editar</button><button class="btn q" data-togk="${esc(c.id)}">${c.ativo===false?'Ativar':'Desativar'}</button></div>`:''}</div>`).join('')+`</div>`}
+   ${adm?`<div class="ac"><button class="btn q ic" data-mv="${esc(c.id)}" data-d="-1" aria-label="Subir ${esc(c.titulo)}" ${i===0?'disabled':''}>↑</button><button class="btn q ic" data-mv="${esc(c.id)}" data-d="1" aria-label="Descer ${esc(c.titulo)}" ${i===L.length-1?'disabled':''}>↓</button><button class="btn q" data-editk="${esc(c.id)}">Editar</button><button class="btn q" data-togk="${esc(c.id)}">${c.ativo===false?'Ativar':'Desativar'}</button><button class="btn dng" data-delk="${esc(c.id)}">Excluir</button></div>`:''}</div>`).join('')+`</div>`}
  h+=`<section class="sec card"><h3>Equipes</h3><p class="sm mute" style="margin:0 0 10px">Cada colaborador pertence a uma equipe, e cada critério pode valer para uma ou mais equipes.</p>
-  <div class="alist">${S.eqs.map(e=>`<div class="aitem"><div><b>${esc(e.nome)}</b><div class="d">${S.colabs.filter(c=>c.equipe===e.k&&c.ativo!==false).length} colaboradores ativos · ${critsFor(e.k).length} critérios</div></div>${adm?`<button class="btn q" data-reneq="${esc(e.k)}">Renomear</button>`:''}</div>`).join('')}</div>
+  <div class="alist">${S.eqs.map(e=>`<div class="aitem"><div><b>${esc(e.nome)}</b><div class="d">${S.colabs.filter(c=>c.equipe===e.k&&c.ativo!==false).length} colaboradores ativos · ${critsFor(e.k).length} critérios</div></div>${adm?`<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn q" data-reneq="${esc(e.k)}">Editar</button><button class="btn dng" data-deleq="${esc(e.k)}">Excluir</button></div>`:''}</div>`).join('')}</div>
   ${adm?`<form id="efrm" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-top:12px"><label class="f" style="flex:1 1 240px">Nova equipe<input id="eNome" name="nome" placeholder="Ex.: Backoffice"></label><button class="btn" type="submit">Adicionar equipe</button></form>`:''}</section>`;
  return h;
 }
@@ -982,10 +982,19 @@ document.addEventListener('click',async e=>{
  else if('unlink' in d){S.link='';$('#linkBox').innerHTML=linkBox();$('#lq')?.focus()}
  else if(d.editk){S.editK=d.editk;S.kTipo=null;render();$('#kT')?.focus()}
  else if('cancelk' in d){S.editK=null;S.kTipo=null;render()}
+ else if(d.delk){const c=S.crits.find(x=>x.id===d.delk);if(!c)return;
+  if(!await ask('Excluir este critério?',`"${c.titulo}" sai da lista e não aparece nos próximos feedbacks. Os feedbacks e autoavaliações já registrados continuam mostrando a nota dele. Se quiser só pausar, use "Desativar".`,'Excluir'))return;
+  try{await sbx(sb.from('criterios').delete().eq('id',c.id));if(S.editK===c.id){S.editK=null;S.kTipo=null}await reload();toast('Critério excluído.')}catch(x){toast(errMsg(x,'Não foi possível excluir.'))}}
+ else if(d.deleq){const eq=S.eqs.find(x=>x.k===d.deleq);if(!eq)return;
+  const nc=S.colabs.filter(c=>c.equipe===eq.k).length,nk=S.crits.filter(c=>(c.equipes||[]).includes(eq.k)).length;
+  if(nc||nk){await ask('Não dá para excluir ainda',`A equipe "${eq.nome}" ainda tem ${nc?nc+' colaborador'+(nc>1?'es':'')+' (contando inativos)':''}${nc&&nk?' e ':''}${nk?nk+' critério'+(nk>1?'s':'')+' ligado'+(nk>1?'s':'')+' a ela':''}. Mude esses colaboradores de equipe em Colaboradores e edite ou exclua esses critérios; depois exclua a equipe.`,'Entendi');return}
+  if(S.eqs.length<=1){toast('O sistema precisa de pelo menos uma equipe.');return}
+  if(!await ask('Excluir esta equipe?',`A equipe "${eq.nome}" será removida. Feedbacks já registrados não são afetados.`,'Excluir'))return;
+  try{await sbx(sb.from('equipes').delete().eq('id',eq.k));await reload();toast('Equipe excluída.')}catch(x){toast(errMsg(x,'Não foi possível excluir. Confira se ainda há colaboradores nessa equipe.'))}}
  else if(d.togk){const c=S.crits.find(x=>x.id===d.togk);try{await sbx(sb.from('criterios').update({ativo:c.ativo===false}).eq('id',c.id));await reload()}catch(x){toast(errMsg(x,'Não foi possível alterar.'))}}
  else if(d.mv){const c=S.crits.find(x=>x.id===d.mv);const L=[...S.crits].filter(x=>(x.grupo||'Geral')===(c.grupo||'Geral')).sort((a,b)=>(a.ordem??0)-(b.ordem??0));const i=L.indexOf(c),j=i+(+d.d),o=L[j];if(!o)return;
   try{const a1=c.ordem??i,a2=o.ordem??j;await sbx(sb.from('criterios').update({ordem:a2===a1?a1+(+d.d):a2}).eq('id',c.id));await sbx(sb.from('criterios').update({ordem:a1}).eq('id',o.id));await reload()}catch(x){toast(errMsg(x,'Não foi possível reordenar.'))}}
- else if(d.reneq){const eq=S.eqs.find(x=>x.k===d.reneq);const n=await askText('Renomear equipe',eq.nome);if(n){try{await sbx(sb.from('equipes').update({nome:n}).eq('id',eq.k));await reload()}catch(x){toast(errMsg(x,'Não foi possível salvar.'))}}}
+ else if(d.reneq){const eq=S.eqs.find(x=>x.k===d.reneq);const n=await askText('Editar nome da equipe',eq.nome);if(n){try{await sbx(sb.from('equipes').update({nome:n}).eq('id',eq.k));await reload()}catch(x){toast(errMsg(x,'Não foi possível salvar.'))}}}
  else if(d.ciente)darCiencia(d.ciente);
  else if(d.acaoup)atualizaAcao(d.acaoup,d.ac,d.k,t);
  else if(d.lemb)openLemb(d.lemb,d.ac);
@@ -1062,7 +1071,7 @@ document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target
    else{const mx=Math.max(0,...S.crits.map(c=>c.ordem??0));await sbx(sb.from('criterios').insert({...data,ativo:true,ordem:mx+1}))}
    await reload();toast(S.editK?'Critério atualizado.':'Critério cadastrado.');S.editK=null;S.kTipo=null;render();$('#kT')?.focus()}catch(x){toast(errMsg(x,'Não foi possível salvar o critério.'))}}
  else if(f.id==='efrm'){const nome=g('nome');if(!nome)return;if(S.eqs.some(x=>x.nome.toLowerCase()===nome.toLowerCase())){toast('Essa equipe já existe.');return}
-  try{await sbx(sb.from('equipes').insert({id:'eq_'+uid(),nome,ordem:S.eqs.length+1}));await reload();toast('Equipe adicionada.')}catch(x){toast(errMsg(x,'Não foi possível salvar.'))}}
+  try{await sbx(sb.from('equipes').insert({id:'eq_'+uid(),nome,ordem:S.eqs.length+1}));await reload();render();toast('Equipe adicionada.')}catch(x){toast(errMsg(x,'Não foi possível salvar.'))}}
  else if(f.id==='ufrm'){const nome=g('nome'),email=g('email'),papel=g('papel'),colaborador_id=g('colaborador_id')||null;if(!nome||!email){toast('Informe nome e e-mail.');return}
   busy(f,true);try{const r=await chamarFuncao({acao:'criar',nome,email,papel,colaborador_id});S.novoUser=null;S.cred={nome,email:r.email,senha:r.senha,novo:true};await reload();render();$('.cred')?.scrollIntoView({block:'center'})}catch(x){busy(f,false);toast(x.message)}}
  else if(f.id==='tfrm'){const v=g('titulo').slice(0,60);if(!v)return;try{await sbx(sb.from('configuracoes').upsert({chave:'titulo',valor:v,editado_em:new Date().toISOString()},{onConflict:'chave'}));aplicaTitulo(v);toast('Nome do sistema atualizado.')}catch(x){toast(errMsg(x,'Não foi possível salvar.'))}}
