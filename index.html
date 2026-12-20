@@ -214,6 +214,15 @@ label.f,.f{display:grid;gap:4px;font-size:14px;font-weight:500;align-content:sta
 .tabs button[aria-selected=true]{color:var(--head);border-color:var(--rio)}
 .autocard{background:light-dark(#E8FCF9,#132C2B);border-left:4px solid var(--rio);border-radius:10px;padding:16px;margin-bottom:18px}
 .autocard h3{font-size:16px;margin-bottom:6px}
+.pl-colab{grid-column:1/-1;min-height:36px;font-size:14px;color:var(--mute)}
+.pl-colab input{width:20px;height:20px}
+.tl{list-style:none;margin:10px 0 0;padding:0 0 0 14px;border-left:2px solid var(--line);display:grid;gap:8px}
+.tl li{font-size:14px}.tl li div{white-space:pre-wrap;margin-top:2px}
+.pac{border:1px solid var(--line);border-left:4px solid var(--rio);border-radius:10px;padding:14px 16px;display:grid;gap:10px}
+.pac .pup{display:grid;grid-template-columns:200px minmax(0,1fr) auto;gap:10px;align-items:end}
+@media(max-width:700px){.pac .pup{grid-template-columns:1fr}}
+.pac textarea{min-height:44px}
+.tag.cl{border-color:var(--rio);color:var(--good)}
 .auth{max-width:440px;margin:40px auto;border:1px solid var(--line);border-top:4px solid var(--rio);border-radius:12px;padding:26px}
 .auth h2{font-size:26px;margin-bottom:6px}
 .auth form{display:grid;gap:12px;margin-top:16px}
@@ -365,7 +374,7 @@ function vPainel(){
  h+=`<section class="sec"><h2>Plano de ação em acompanhamento</h2><p class="mute sm">Ações combinadas no último feedback de cada pessoa que ainda não foram concluídas.</p>`;
  if(!acoes.length)h+=`<div class="empty mute">Nenhuma ação em aberto.</div>`;
  else{acoes.sort((x,y)=>(x.p.prazo||'9').localeCompare(y.p.prazo||'9'));
-  h+=`<div class="alist">`+acoes.map(x=>`<div class="aitem"><div><b>${esc(x.p.acao)}</b><div class="d">${esc(x.a.nome)}${x.p.responsavel?' · resp.: '+esc(x.p.responsavel):''}${x.p.medida?' · medida: '+esc(x.p.medida):''}</div></div>
+  h+=`<div class="alist">`+acoes.map(x=>`<div class="aitem"><div><b>${esc(x.p.acao)}</b><div class="d">${esc(x.a.nome)}${x.p.responsavel?' · resp.: '+esc(x.p.responsavel):''}${x.p.medida?' · medida: '+esc(x.p.medida):''}${(()=>{const u=ultAtu(x.p);return u?` · <b>atualizado pelo colaborador em ${fd((u.em||'').slice(0,10))}</b>`:''})()}</div></div>
    <div style="text-align:right"><span class="tag ${late(x.p)?'late':''}">${x.p.prazo?(late(x.p)?'Venceu ':'Prazo ')+fd(x.p.prazo):'Sem prazo'}</span><div class="d">${esc(x.p.status||'Não iniciado')}</div></div></div>`).join('')+`</div>`}
  return h+`</section>`;
 }
@@ -381,13 +390,14 @@ function critInput(c,r={}){
  return `<span class="seg" role="radiogroup" aria-label="Nota de ${esc(c.titulo)}">`+opts.map(([v,t])=>{const id=`n_${c.id}_${v}`;return `<input type="radio" id="${esc(id)}" name="n_${k}" value="${v}" ${String(cur)===String(v)?'checked':''}><label for="${esc(id)}" title="${esc(c.tipo==='escala'&&ESC[v]?ESC[v]:t)}">${t}</label>`}).join('')+`</span>`;
 }
 function outMeta(c,r){const p=ating(c,r);const n=band(p);return p==null?'Preencha meta e realizado':`Atingimento ${pctTxt(p)} → nota <b>${n}</b>`}
-function plRow(p={}){return `<div class="pl-row">
+function plRow(p={}){const n=(p.atualizacoes||[]).filter(u=>u.autor==='colaborador').length;return `<div class="pl-row" data-pid="${esc(p.id||uid())}" data-st0="${esc(p.status||'Não iniciado')}">
  <label><span class="sm-l">Ação / comportamento esperado</span><input data-f="acao" value="${esc(p.acao)}"></label>
  <label><span class="sm-l">Como será medido</span><input data-f="medida" value="${esc(p.medida)}"></label>
  <label><span class="sm-l">Responsável</span><input data-f="responsavel" value="${esc(p.responsavel)}"></label>
  <label><span class="sm-l">Prazo</span><input type="date" data-f="prazo" value="${esc(p.prazo)}"></label>
  <label><span class="sm-l">Status</span><select data-f="status">${STATUS.map(s=>`<option ${s===(p.status||'Não iniciado')?'selected':''}>${s}</option>`).join('')}</select></label>
- <button type="button" class="btn q ic x" data-rmpl aria-label="Remover ação">✕</button></div>`}
+ <button type="button" class="btn q ic x" data-rmpl aria-label="Remover ação">✕</button>
+ <label class="check pl-colab"><input type="checkbox" data-f="colab" ${p.colab===false?'':'checked'}> Colaborador pode atualizar o status e registrar evidências${n?` · <b>${n} atualizaç${n>1?'ões':'ão'} do colaborador</b>`:''}</label></div>`}
 function vForm(a,fromDraft){
  const base=S.editId?S.avals.find(x=>x.id===S.editId):null;
  const col=S.cmap[a.colaboradorId];
@@ -451,7 +461,7 @@ function collect(){
  return {colaboradorId:cid,nome:c?.nome||base?.nome||'',equipe:c?.equipe||base?.equipe||'',cargo:c?.cargo||base?.cargo||'',lideranca:g('lideranca').trim(),periodoIni:g('periodoIni'),periodoFim:g('periodoFim'),dataFeedback:g('dataFeedback'),
   criterios:S.formCrits,respostas,pontosFortes:g('pontosFortes').trim(),desenvolvimento:g('desenvolvimento').trim(),percepcao:g('percepcao').trim(),alinhamentos:g('alinhamentos').trim(),plano:readPlano(f),ciencia:!!f.elements.ciencia?.checked,proximo:g('proximo'),autoRef:S.formAuto?.id||null};
 }
-const readPlano=f=>[...f.querySelectorAll('.pl-row')].map(r=>{const o={};r.querySelectorAll('[data-f]').forEach(x=>o[x.dataset.f]=x.value.trim());return o});
+const readPlano=f=>[...f.querySelectorAll('.pl-row')].map(r=>{const o={id:r.dataset.pid,st0:r.dataset.st0};r.querySelectorAll('[data-f]').forEach(x=>o[x.dataset.f]=x.type==='checkbox'?x.checked:x.value.trim());return o});
 function readResp(f,crits){const respostas={};
  for(const cr of crits){const r={};
   if(cr.tipo==='meta'){const re=f.querySelector(`[data-real="${CSS.escape(cr.id)}"]`)?.value,me=f.querySelector(`[data-meta="${CSS.escape(cr.id)}"]`)?.value;if(re!==''&&re!=null)r.real=+re;if(me!==''&&me!=null)r.meta=+me}
@@ -481,6 +491,11 @@ async function save(status){
  if(!a.dataFeedback){toast('Informe a data do feedback.');$('#fData')?.focus();return}
  a.plano=a.plano.filter(p=>p.acao);
  if(status==='Concluída'){const r=calc(a);if(!r.n&&!r.na){toast('Avalie pelo menos um critério para concluir.');return}}
+ try{const fresh=S.editId?(await sbx(sb.from('avaliacoes').select('dados').eq('id',S.editId).single()))?.dados?.plano||[]:[];
+  a.plano=a.plano.map(p=>{const fp=fresh.find(x=>x.id&&x.id===p.id);const o={...p};
+   if(fp){o.atualizacoes=fp.atualizacoes||[];if(p.status===p.st0&&fp.status)o.status=fp.status}
+   if(fp&&o.status!==(fp.status||'Não iniciado'))o.atualizacoes=[...(o.atualizacoes||[]),{em:new Date().toISOString(),autor:'lideranca',nome:S.myName,status:o.status}];
+   delete o.st0;return o})}catch(e){toast(errMsg(e,'Não foi possível conferir o plano de ação. Tente de novo.'));return}
  clearTimeout(dt);const now=new Date().toISOString();a.status=status;a.media=calc(a).m;
  const btns=document.querySelectorAll('[data-save]');btns.forEach(b=>b.disabled=true);
  try{let id=S.editId,rec;
@@ -534,9 +549,13 @@ function critTable(a,prev,auto,autoLbl='Auto'){
   const res=!r?'—':r.na?'Não se aplica':c.tipo==='simnao'?(r.sim===true?'Atende':r.sim===false?'Não atende':'—'):c.tipo==='meta'?`${num(r.real)} de ${num(r.meta)}${c.unidade?' '+esc(c.unidade):''} (${pctTxt(ating(c,r))})`:(ESC[r.nota]||'—');
   return `<tr><td>${esc(c.titulo)}<br><span class="sm mute">${esc(c.grupo)}${(+c.peso||1)>1?' · peso '+c.peso:''}</span></td><td class="sm">${res}</td><td class="pill ${typeof n==='number'&&n<=2?'low':''}">${n==null?'—':n==='NA'?'N/A':n}</td>${auto?`<td>${an==null?'—':an==='NA'?'N/A':an}${gap}</td>`:''}${prev?`<td>${dlt}</td>`:''}<td class="sm">${esc(r?.evid||'')}</td></tr>`}).join('')+`</tbody></table>`;
 }
+const fdt=s=>s?new Date(s).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'';
+function timeline(p){const L=p.atualizacoes||[];if(!L.length)return '';
+ return `<ul class="tl" aria-label="Atualizações da ação">${L.slice().reverse().map(u=>`<li><span class="sm mute">${fdt(u.em)} · ${esc(u.nome||'')}${u.autor==='lideranca'?' (liderança)':''}</span>${u.status?` <span class="tag ${u.status==='Concluído'?'ok':''}">${esc(u.status)}</span>`:''}${u.texto?`<div>${esc(u.texto)}</div>`:''}</li>`).join('')}</ul>`}
+const ultAtu=p=>(p.atualizacoes||[]).filter(u=>u.autor==='colaborador').slice(-1)[0];
 function planoHTML(a,editable){
  if(!(a.plano||[]).length)return '<p class="mute">Nenhuma ação registrada.</p>';
- return `<div class="alist">${a.plano.map((p,ix)=>`<div class="aitem"><div><b>${esc(p.acao)}</b><div class="d">${[p.medida&&'Medida: '+esc(p.medida),p.responsavel&&'Responsável: '+esc(p.responsavel)].filter(Boolean).join(' · ')}</div>${p.prazo?`<span class="tag ${late(p)?'late':''}" style="margin-top:6px">${late(p)?'Venceu':'Prazo'} ${fd(p.prazo)}</span>`:''}</div>
+ return `<div class="alist">${a.plano.map((p,ix)=>`<div class="aitem"><div><b>${esc(p.acao)}</b><div class="d">${[p.medida&&'Medida: '+esc(p.medida),p.responsavel&&'Responsável: '+esc(p.responsavel)].filter(Boolean).join(' · ')}</div>${p.prazo?`<span class="tag ${late(p)?'late':''}" style="margin-top:6px">${late(p)?'Venceu':'Prazo'} ${fd(p.prazo)}</span>`:''} ${p.colab?'<span class="tag cl" style="margin-top:6px">Colaborador atualiza</span>':''}${timeline(p)}</div>
   ${editable?`<select data-pl="${esc(a.id)}" data-i="${ix}" aria-label="Status da ação">${STATUS.map(s=>`<option ${s===(p.status||'Não iniciado')?'selected':''}>${s}</option>`).join('')}</select>`:`<span class="tag ${p.status==='Concluído'?'ok':''}">${esc(p.status||'Não iniciado')}</span>`}</div>`).join('')}</div>`;
 }
 function detailHTML(a){
@@ -743,12 +762,12 @@ function vMe(){
  const fb=[...(p.feedbacks||[])].sort(byDate),u=fb[0];
  const r=u?calc(u):null;
  const pend=fb.filter(a=>!S.myResp?.fb?.[a.id]?.ciente).length;
- const acoes=u?(u.plano||[]).filter(x=>x.status!=='Concluído'):[];
+ const acoes=[];for(const f of fb)(f.plano||[]).forEach(x=>{if(x.status!=='Concluído'||(x.atualizacoes||[]).slice(-1)[0]?.em>new Date(Date.now()-7*864e5).toISOString())acoes.push({x,f})});
  let h=meHead(p)+meTabs();
  if(!u)return h+`<div class="empty"><p><b>Você ainda não tem feedbacks concluídos.</b></p><p class="mute">Quando sua liderança concluir um feedback, ele aparece aqui.</p></div>`;
  h+=`<div class="me-hero"><div class="big" style="margin:0"><b>${f2(r.m)}</b><div><b style="font-size:20px">${esc(classe(r.m))}</b><br><span class="sm mute">Último feedback em ${fd(u.dataFeedback)} · ${esc(per(u))}</span></div></div>
   <div class="card" style="margin:0"><h3>Sua evolução</h3><div class="evo">${[...fb].reverse().map(x=>{const m=calc(x).m;return `<div class="r ${x.id===u.id?'cur':''}"><span>${fd(x.dataFeedback)}</span><span class="bar"><i class="${m!=null&&m<2.5?'low':''}" style="width:${(m||0)/4*100}%"></i><em>${f2(m)}</em></span></div>`}).join('')}</div></div></div>`;
- if(acoes.length)h+=`<section class="sec"><h2>Seus compromissos em aberto</h2><p class="mute sm">Combinados no último feedback.</p>${planoHTML({plano:acoes},false)}</section>`;
+ if(acoes.length)h+=`<section class="sec"><h2>Seu plano de ação</h2><p class="mute sm">Combinados com a sua liderança. Nas ações liberadas, atualize o status e registre o que você fez — a liderança acompanha.</p><div class="alist">${acoes.map(({x,f})=>planoColab(x,f)).join('')}</div></section>`;
  h+=`<section class="sec"><h2>Seus feedbacks</h2>`+fb.map((a,i)=>{const c=calc(a),rp=S.myResp?.fb?.[a.id];
   return `<details class="fbc" data-fb="${esc(a.id)}" ${(S.openFb?S.openFb.has(a.id):i===0)?'open':''}><summary><span><b>${fd(a.dataFeedback)}</b> · ${esc(per(a))}<br><span class="sm mute">Liderança: ${esc(a.lideranca||'—')} · ${rp?.ciente?'Ciência dada':'Aguardando sua ciência'}</span></span><span class="score ${c.m!=null&&c.m<2.5?'low':''}">${f2(c.m)}</span></summary><div class="in">
    <div class="dims">${Object.entries(c.dim).map(([k,v])=>`<div class="r"><span>${esc(k)}</span><span class="bar"><i class="${v<2.5?'low':''}" style="width:${v/4*100}%"></i><em>${f2(v)}</em></span></div>`).join('')}</div>
@@ -763,6 +782,21 @@ function vMe(){
   </div></details>`}).join('')+`</section>`;
  return h;
 }
+function planoColab(p,f){const k=esc(f.id+'_'+(p.id||''));
+ return `<div class="pac"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:start"><div><b>${esc(p.acao)}</b><div class="sm mute">${[p.medida&&'Medida: '+esc(p.medida),p.responsavel&&'Responsável: '+esc(p.responsavel),'Feedback de '+fd(f.dataFeedback)].filter(Boolean).join(' · ')}</div></div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap">${p.prazo?`<span class="tag ${late(p)?'late':''}">${late(p)?'Venceu':'Prazo'} ${fd(p.prazo)}</span>`:''}<span class="tag ${p.status==='Concluído'?'ok':''}">${esc(p.status||'Não iniciado')}</span></div></div>
+  ${p.colab&&p.id?`<div class="pup"><label class="f">Status<select id="ps_${k}" data-pst="${k}">${STATUS.map(s=>`<option ${s===(p.status||'Não iniciado')?'selected':''}>${s}</option>`).join('')}</select></label>
+   <label class="f">Evidência ou comentário <span class="hint">(o que você fez, link de certificado etc.)</span><textarea id="pt_${k}" data-ptx="${k}" maxlength="2000"></textarea></label>
+   <button class="btn pri" data-acaoup="${esc(f.id)}" data-ac="${esc(p.id)}" data-k="${k}">Registrar</button></div>`:`<p class="sm mute" style="margin:0">Esta ação é acompanhada pela liderança.</p>`}
+  ${timeline(p)}</div>`}
+async function atualizaAcao(aid,acid,k,btn){
+ const st=document.getElementById('ps_'+k),tx=document.getElementById('pt_'+k);
+ const f=(S.perfil?.feedbacks||[]).find(x=>x.id===aid),p=f?.plano?.find(x=>x.id===acid);if(!p)return;
+ const novo=st.value!==(p.status||'Não iniciado')?st.value:null,texto=tx.value.trim();
+ if(!novo&&!texto){toast('Mude o status ou escreva uma evidência.');tx.focus();return}
+ btn.disabled=true;
+ try{await sbx(sb.rpc('atualizar_acao',{p_avaliacao:aid,p_acao:acid,p_status:novo,p_texto:texto}));tx.value='';await reload();render();toast('Atualização registrada.')}
+ catch(e){btn.disabled=false;const m=String(e?.message||'');toast(/liberou|permiss|encontrada/i.test(m)?m:errMsg(e,'Não foi possível registrar. Tente de novo.'))}}
 function meHead(p){const fb=p.feedbacks||[],pend=fb.filter(a=>!S.myResp?.fb?.[a.id]?.ciente).length;
  return `<div class="toolbar"><div class="nmw" style="gap:16px">${avatar(S.me,p.nome,'lg')}<div><p class="mute sm" style="margin:0 0 4px">${esc(p.equipe||'')}${p.cargo?' · '+esc(p.cargo):''}</p><h2 style="font-size:30px">Olá, ${esc((p.nome||'').split(' ')[0])}</h2>${S.fotos[S.me]?'':'<button class="btn q" data-minhaconta style="margin-top:8px;min-height:36px">Adicionar foto</button>'}</div></div>${pend?`<span class="tag wn">${pend} feedback${pend>1?'s':''} aguardando sua ciência</span>`:''}</div>`}
 function meTabs(){return `<div class="tabs" role="tablist"><button role="tab" data-metab="feedbacks" aria-selected="${S.meTab==='feedbacks'}">Meus feedbacks</button><button role="tab" data-metab="auto" aria-selected="${S.meTab==='auto'}">Autoavaliação</button></div>`}
@@ -854,7 +888,7 @@ function render(){
 }
 function refresh(){
  if(!S.ready)return;
- if(S.mode==='colab'){if(!document.activeElement?.closest('.fbc .in')&&!$('#afrm'))render();return}
+ if(S.mode==='colab'){if(!document.activeElement?.closest('.fbc .in,.pac')&&!$('#afrm'))render();return}
  const busy=document.activeElement?.closest('#cfrm,#kfrm,#efrm,#ufrm,#tfrm');
  if(S.view!=='novo'&&!busy){if(S.view==='historico'&&$('#htab')){const L=filtered();$('#htab').innerHTML=histTable(L);$('#hcount').textContent=L.length+' registro'+(L.length===1?'':'s')}else render()}
  if(S.detail&&!document.activeElement?.closest('#sheet select'))openDetail(S.detail,true);
@@ -892,6 +926,7 @@ document.addEventListener('click',async e=>{
   try{const a1=c.ordem??i,a2=o.ordem??j;await sbx(sb.from('criterios').update({ordem:a2===a1?a1+(+d.d):a2}).eq('id',c.id));await sbx(sb.from('criterios').update({ordem:a1}).eq('id',o.id));await reload()}catch(x){toast(errMsg(x,'Não foi possível reordenar.'))}}
  else if(d.reneq){const eq=S.eqs.find(x=>x.k===d.reneq);const n=await askText('Renomear equipe',eq.nome);if(n){try{await sbx(sb.from('equipes').update({nome:n}).eq('id',eq.k));await reload()}catch(x){toast(errMsg(x,'Não foi possível salvar.'))}}}
  else if(d.ciente)darCiencia(d.ciente);
+ else if(d.acaoup)atualizaAcao(d.acaoup,d.ac,d.k,t);
  else if(d.resetpw){const u=S.allUsers.find(x=>x.id===d.resetpw);if(!u||!await ask('Gerar nova senha?',`${u.nome} vai receber uma senha provisória nova e a atual deixa de funcionar.`,'Gerar senha'))return;
   try{const r=await chamarFuncao({acao:'redefinir',id:u.id});S.cred={nome:u.nome,email:u.email,senha:r.senha,novo:false};render();$('.cred')?.scrollIntoView({block:'center'})}catch(x){toast(x.message)}}
  else if('copycred' in d){try{await navigator.clipboard.writeText(S.credMsg||'');toast('Mensagem copiada.')}catch(x){toast('Não foi possível copiar.')}}
@@ -932,7 +967,7 @@ document.addEventListener('change',async e=>{
  if(t.id==='kTipo'){S.kTipo=t.value;const keep=kVals();render();kRestore(keep);$('#kTipo').focus();return}
  if(t.dataset.papel){try{await sbx(sb.from('usuarios').update({papel:t.value}).eq('id',t.dataset.papel));await reload();toast('Papel atualizado.')}catch(x){toast(errMsg(x,'Não foi possível alterar.'))}return}
  if(t.dataset.prevpl||t.dataset.pl){const id=t.dataset.prevpl||t.dataset.pl,a=S.avals.find(x=>x.id===id);if(!a)return;
-  const plano=structuredClone(a.plano||[]);plano[+t.dataset.i].status=t.value;
+  const plano=structuredClone(a.plano||[]),pi=plano[+t.dataset.i];pi.status=t.value;pi.atualizacoes=[...(pi.atualizacoes||[]),{em:new Date().toISOString(),autor:'lideranca',nome:S.myName,status:t.value}];
   try{const {id:_i,...rest}=a;await sbx(sb.from('avaliacoes').update({dados:{...rest,plano,editadoPor:S.me},editado_por:S.me,editado_em:new Date().toISOString()}).eq('id',id));await reload();toast('Status da ação atualizado.')}catch(x){toast(errMsg(x,'Não foi possível atualizar.'))}return}
  const m={fc:'c',feq:'eq',fst:'st',fano:'ano'}[t.id];if(m){S.f[m]=t.value;const L=filtered();$('#htab').innerHTML=histTable(L);$('#hcount').textContent=L.length+' registro'+(L.length===1?'':'s')}
 });
