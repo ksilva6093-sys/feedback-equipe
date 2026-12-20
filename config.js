@@ -3,5 +3,5 @@
 // as regras de acesso criadas pelo schema.sql. NUNCA coloque aqui a chave "service_role" / "secret".
 window.FEEDBACK_CONFIG = {
   supabaseUrl: "https://janddwceagqgsquejytn.supabase.co",
-  supabaseAnonKey: sb_publishable_j6EvAyTTu2nhkMgv6c_c9A_2-WZYaP_       // começa com eyJ... ou sb_publishable_...
+  supabaseAnonKey: "sb_publishable_j6EvAyTTu2nhkMgv6c_c9A_2-WZYaP_"
 };
