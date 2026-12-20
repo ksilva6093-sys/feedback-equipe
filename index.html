@@ -230,7 +230,9 @@ header .btn.out{color:#fff;border-color:rgb(255 255 255/.6);background:transpare
 <div class="toast" id="toast" role="status"></div>
 
 <script src="config.js"></script>
-<script src="vendor/supabase.js"></script>
+<script src="supabase.js"></script>
+<script>window.supabase||document.write('<script src="vendor/supabase.js"><\/script>')</script>
+<script>window.supabase||document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"><\/script>')</script>
 <script>
 {
 /* ================= Modelo ================= */
@@ -1090,7 +1092,7 @@ async function start(u){
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reload().catch(()=>{})});
 }
 async function boot(){
- if(!window.supabase?.createClient){gate('Não foi possível carregar','O arquivo vendor/supabase.js não foi encontrado junto do site.');return}
+ if(!window.supabase?.createClient){gate('Não foi possível carregar','A biblioteca do Supabase não carregou. Confira se o arquivo supabase.js está no GitHub junto do index.html, ou verifique se a sua rede bloqueia o site cdn.jsdelivr.net.');return}
  if(!CFG.supabaseUrl||!CFG.supabaseAnonKey||/COLE_AQUI/.test(CFG.supabaseUrl+CFG.supabaseAnonKey)){gate('Configuração pendente','Preencha o arquivo config.js com a URL e a chave pública (anon) do seu projeto Supabase. O passo a passo está no LEIAME.');return}
  sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseAnonKey);
  carregaTitulo();
