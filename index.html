@@ -67,6 +67,7 @@ nav[hidden],nav a[hidden]{display:none}
       <a href="#historico">Histórico</a>
       <a href="#equipe">Colaboradores</a>
       <a href="#criterios">Critérios</a>
+      <a href="#metas">Metas</a>
       <a href="#acessos">Acessos</a>
     </nav>
   </div>
@@ -224,6 +225,18 @@ label.f,.f{display:grid;gap:4px;font-size:14px;font-weight:500;align-content:sta
 .pac textarea{min-height:44px}
 .tag.cl{border-color:var(--rio);color:var(--good)}
 .tag.sn{border-color:var(--warn);color:var(--warn)}
+.mtab{min-width:720px}.mtab th,.mtab td{padding:8px 6px;vertical-align:middle}
+.mtab thead th{text-align:center;color:var(--ink)}.mtab thead th.ih{border-left:2px solid var(--line);font-size:14px}
+.mtab td:first-child,.mtab th:first-child{text-align:left;position:sticky;left:0;background:var(--bg);z-index:1}
+.mtab .mi{width:112px;min-height:40px;padding:6px 8px;text-align:right}
+.mtab .pc{font-weight:700;text-align:center;min-width:56px}.pc.low{color:var(--bad)}.pc.ok{color:var(--good)}
+.mtab tfoot th{border-top:2px solid var(--line);text-align:center}
+.mcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:12px;margin-bottom:22px}
+.mcard{border:1px solid var(--line);border-top:4px solid var(--mar);border-radius:12px;padding:16px}
+.mcard h3{font-size:16px;margin-bottom:6px;color:var(--ink)}
+.mcard .v{font-size:30px;font-weight:600;line-height:1.1;color:var(--brand)}
+.mcard .bar{margin-top:10px}
+.mmini{display:grid;gap:8px}.mmini .r{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;align-items:center;font-size:14px}
 .lemb{background:light-dark(#FFF6E0,#2E2614);border-left:4px solid var(--warn);border-radius:10px;padding:14px 16px;margin-bottom:20px}
 .lemb h3{font-size:17px;margin-bottom:8px;color:var(--ink)}
 .lemb .it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:10px 0;border-top:1px solid light-dark(#F0DFB0,#4A3D1E)}
@@ -294,10 +307,24 @@ function calc(a){
  return {m:sw?s/sw:null,dim:Object.fromEntries(Object.entries(dim).map(([k,v])=>[k,v.s/v.w])),n,na,total:cs.length};
 }
 const pctTxt=p=>p==null?'—':p===Infinity?'100%+':Math.round(p*100)+'%';
+/* ---------- indicadores / metas ---------- */
+const UNID={qtd:'Quantidade','R$':'Valor (R$)','%':'Percentual (%)'};
+const fmtInd=(ind,v)=>v==null||v===''||isNaN(v)?'—':ind?.unidade==='R$'?(+v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):ind?.unidade==='%'?(+v).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%':(+v).toLocaleString('pt-BR',{maximumFractionDigits:2});
+function mesesEntre(i,f){if(!i&&!f)return [];i=i||f;f=f||i;if(f<i)[i,f]=[f,i];const L=[];let [y,m]=i.split('-').map(Number);const [fy,fmm]=f.split('-').map(Number);while((y<fy||(y===fy&&m<=fmm))&&L.length<36){L.push(`${y}-${String(m).padStart(2,'0')}`);if(++m>12){m=1;y++}}return L}
+const mesAnt=p=>{let [y,m]=p.split('-').map(Number);if(--m<1){m=12;y--}return `${y}-${String(m).padStart(2,'0')}`};
+const perTxt=(i,f)=>{if(i&&f&&i!==f)return fm(i)+' a '+fm(f);return fm(i||f)};
+const resRows=()=>S.mode==='colab'?S.myRes:S.res;
+const resOf=(cid,per,iid)=>resRows().find(r=>r.colaborador_id===cid&&r.periodo===per&&r.indicador_id===iid);
+const somaOuMedia=(ind,L)=>{L=L.filter(v=>v!=null&&!isNaN(v));if(!L.length)return null;const t=L.reduce((a,b)=>a+(+b),0);return ind.unidade==='%'?t/L.length:t};
+function agg(cid,ind,ini,fim){const ms=mesesEntre(ini,fim);const R=resRows().filter(r=>r.colaborador_id===cid&&r.indicador_id===ind.id&&ms.includes(r.periodo));return {meta:somaOuMedia(ind,R.map(r=>r.meta)),real:somaOuMedia(ind,R.map(r=>r.realizado))}}
+const indsFor=eq=>S.inds.filter(i=>i.ativo!==false&&(!i.equipes?.length||i.equipes.includes(eq))).sort((a,b)=>(a.ordem??0)-(b.ordem??0));
+const atingInd=(ind,meta,real)=>ating({sentido:ind.sentido},{meta,real});
+function pctCell(ind,meta,real){const p=atingInd(ind,meta,real);return `<span class="pc ${p==null?'':p>=1?'ok':p<.75?'low':''}">${pctTxt(p)}</span>`}
+function autoFor(c,cid,ini,fim,lock){if(c.tipo!=='meta'||!c.indicador||!cid)return null;const ind=S.inds.find(i=>i.id===c.indicador);if(!ind)return null;const a=agg(cid,ind,ini,fim);if(a.meta==null&&a.real==null)return lock?{meta:null,real:null,label:perTxt(ini,fim),lock,vazio:true}:null;return {meta:a.meta,real:a.real,label:perTxt(ini,fim),lock}}
 
 /* ================= estado ================= */
 const S={view:'painel',colabs:[],avals:[],users:[],crits:[],eqs:DEF_EQ,resp:{},cmap:{},names:{},me:null,owner:false,papel:'Supervisor',ready:false,
- editId:null,detail:null,f:{c:'',eq:'',st:'',q:'',ano:''},scope:'todos',editC:null,editK:null,link:null,formCrits:[],hot:{},mode:null,perfil:null,myResp:null,auto:{},pubCrit:null,myAuto:null,meTab:'feedbacks',autoEdit:null,ok:{},allUsers:[],authTab:'entrar',fotos:{},fotoEm:{},titulo:'',lembretes:[],myLemb:[],planoF:'abertas'};
+ editId:null,detail:null,f:{c:'',eq:'',st:'',q:'',ano:''},scope:'todos',editC:null,editK:null,link:null,formCrits:[],hot:{},mode:null,perfil:null,myResp:null,auto:{},pubCrit:null,myAuto:null,meTab:'feedbacks',autoEdit:null,ok:{},allUsers:[],authTab:'entrar',fotos:{},fotoEm:{},titulo:'',lembretes:[],myLemb:[],planoF:'abertas',inds:[],res:[],myRes:[],mMes:'',mEq:'',mDirty:false,meMes:'',editI:null};
 let db=null,user=null,dl=null;
 const canAdmin=()=>S.owner||S.papel==='Coordenador';
 /* ---------- tema, título e fotos ---------- */
@@ -331,7 +358,7 @@ const autoPendente=cid=>{const u=autosDe(cid)[0];if(!u)return null;const f=concl
 const avalsDe=cid=>S.avals.filter(a=>a.colaboradorId===cid).sort(byDate);
 const concl=cid=>avalsDe(cid).filter(a=>a.status==='Concluída');
 const critsFor=eq=>S.crits.filter(c=>c.ativo!==false&&(!c.equipes?.length||c.equipes.includes(eq))).sort((a,b)=>(a.ordem??0)-(b.ordem??0));
-const snapC=c=>({id:c.id,titulo:c.titulo,descricao:c.descricao||'',grupo:c.grupo||'Geral',tipo:c.tipo||'escala',peso:+c.peso||1,unidade:c.unidade||'',sentido:c.sentido||'maior'});
+const snapC=c=>({id:c.id,titulo:c.titulo,descricao:c.descricao||'',grupo:c.grupo||'Geral',tipo:c.tipo||'escala',peso:+c.peso||1,unidade:c.unidade||'',sentido:c.sentido||'maior',indicador:c.indicador||null});
 const respDe=a=>{const c=S.cmap[a.colaboradorId];return c?.contaId?S.resp[c.contaId]?.fb?.[a.id]:null};
 const ciente=a=>!!(respDe(a)?.ciente||a.ciencia);
 const escopo=L=>S.scope==='meus'?L.filter(c=>c.supervisorId===S.me):L;
@@ -375,6 +402,11 @@ function vPainel(){
    </button>`}).join('')+`</div>`;
  h+=`</section>`;
  if(rasc)h+=`<div class="note">Há ${rasc} feedback${rasc>1?'s':''} em rascunho (não visível${rasc>1?'is':''} ao colaborador). <a href="#historico" data-rasc>Ver rascunhos</a></div>`;
+ {const m=mesAtual(),eqs=S.eqs.filter(e=>indsFor(e.k).length&&S.res.some(r=>r.periodo===m&&S.cmap[r.colaborador_id]?.equipe===e.k));
+  if(eqs.length){h+=`<section class="sec"><div class="toolbar"><div><h2 style="font-size:22px">Metas de ${fm(m)}</h2><p class="mute sm" style="margin:4px 0 0">Total da equipe no mês, somando os lançamentos de cada colaborador.</p></div><a class="btn q" href="#metas">Abrir Metas</a></div>`;
+   for(const e of eqs){const ids=new Set(S.colabs.filter(c=>c.equipe===e.k&&c.ativo!==false).map(c=>c.id));h+=`<h3 style="font-size:16px;margin:10px 0 6px">${esc(e.nome)}</h3><div class="mmini">${indsFor(e.k).map(i=>{const R=S.res.filter(r=>r.periodo===m&&r.indicador_id===i.id&&ids.has(r.colaborador_id));const mt=somaOuMedia(i,R.map(r=>r.meta)),rl=somaOuMedia(i,R.map(r=>r.realizado)),pp=atingInd(i,mt,rl);
+    return `<div class="r"><span>${esc(i.nome)}</span><span class="bar"><i class="${pp!=null&&pp<.75?'low':''}" style="width:${Math.min(100,(pp===Infinity?1:pp||0)*100)}%"></i><em>${fmtInd(i,rl)} / ${fmtInd(i,mt)} · ${pctTxt(pp)}</em></span></div>`}).join('')}</div>`}
+   h+=`</section>`}}
  h+=`<section class="sec"><h2>Autoavaliações recebidas</h2><p class="mute sm">Enviadas pelos colaboradores com acesso vinculado. Use antes da conversa de feedback.</p>`;
  if(!autos.length)h+=`<div class="empty mute">Nenhuma autoavaliação recebida ainda.</div>`;
  else h+=`<div class="alist">`+autos.slice(0,8).map(({cid,x})=>{const m=calc(x).m,pend=autoPendente(cid)?.id===x.id;return `<button class="aitem rowbtn" style="text-align:left;background:none;width:100%;font:inherit;color:inherit" data-autoview="${esc(cid)}" data-aid="${esc(x.id)}"><span><b>${esc(S.cmap[cid]?.nome)}</b><span class="d" style="display:block">Enviada em ${fd((x.enviadaEm||'').slice(0,10))} · período ${esc(per(x))} · média ${f2(m)}</span></span><span class="tag ${pend?'wn':'ok'}">${pend?'Aguardando conversa':'Conversada'}</span></button>`}).join('')+`</div>`;
@@ -390,13 +422,22 @@ function vPainel(){
 /* ================= FORMULÁRIO ================= */
 const DRAFT='fbcob-rascunho-v2';
 function blank(){return {colaboradorId:'',lideranca:S.myName||'',periodoIni:mesAtual(),periodoFim:mesAtual(),dataFeedback:hoje(),respostas:{},pontosFortes:'',desenvolvimento:'',percepcao:'',alinhamentos:'',plano:[],ciencia:false,proximo:'',status:'Rascunho'}}
-function critInput(c,r={}){
+function critInput(c,r={},auto=null){
  const k=esc(c.id);
- if(c.tipo==='meta')return `<div class="mt"><label><span class="sm-l">Realizado${c.unidade?' ('+esc(c.unidade)+')':''}</span><input type="number" inputmode="decimal" step="any" data-real="${k}" value="${r.real??''}"></label><label><span class="sm-l">Meta${c.unidade?' ('+esc(c.unidade)+')':''}</span><input type="number" inputmode="decimal" step="any" data-meta="${k}" value="${r.meta??''}"></label><output data-out="${k}">${outMeta(c,r)}</output></div>`;
+ if(c.tipo==='meta'){const useA=auto&&!auto.vazio&&(auto.lock||(r.real==null&&r.meta==null));const rv=useA?auto.real:r.real,mv=useA?auto.meta:r.meta;
+  const at=useA?(auto.lock?' readonly':' data-auto="1"'):'';
+  return `<div class="mt"><label><span class="sm-l">Realizado${c.unidade?' ('+esc(c.unidade)+')':''}</span><input type="number" inputmode="decimal" step="any" data-real="${k}" value="${rv??''}"${at}></label><label><span class="sm-l">Meta${c.unidade?' ('+esc(c.unidade)+')':''}</span><input type="number" inputmode="decimal" step="any" data-meta="${k}" value="${mv??''}"${at}></label><output data-out="${k}">${outMeta(c,{real:rv,meta:mv})}</output><span class="hint" style="grid-column:1/-1" data-ahint="${k}">${autoHint(auto,useA)}</span></div>`}
  const opts=c.tipo==='simnao'?[['s','Atende'],['n','Não atende'],['NA','N/A']]:[[4,'4'],[3,'3'],[2,'2'],[1,'1'],['NA','N/A']];
  const cur=r.na?'NA':c.tipo==='simnao'?(r.sim===true?'s':r.sim===false?'n':''):r.nota;
  return `<span class="seg" role="radiogroup" aria-label="Nota de ${esc(c.titulo)}">`+opts.map(([v,t])=>{const id=`n_${c.id}_${v}`;return `<input type="radio" id="${esc(id)}" name="n_${k}" value="${v}" ${String(cur)===String(v)?'checked':''}><label for="${esc(id)}" title="${esc(c.tipo==='escala'&&ESC[v]?ESC[v]:t)}">${t}</label>`}).join('')+`</span>`;
 }
+function autoHint(auto,useA){if(!auto)return '';if(auto.vazio)return 'Ainda sem números lançados pela liderança para '+esc(auto.label)+'.';if(!useA)return '';return auto.lock?'Números lançados pela liderança em Metas ('+esc(auto.label)+')':'Puxado de Metas ('+esc(auto.label)+'). Pode ajustar.'}
+function refillAuto(sel,cid,ini,fim,lock){const f=$(sel);if(!f)return;const crits=sel==='#frm'?S.formCrits:S.autoCrits;
+ for(const c of crits){if(c.tipo!=='meta'||!c.indicador)continue;const q=CSS.escape(c.id),re=f.querySelector(`[data-real="${q}"]`),me=f.querySelector(`[data-meta="${q}"]`);if(!re||!me)continue;
+  if(!lock&&!re.hasAttribute('data-auto')&&(re.value!==''||me.value!==''))continue;
+  const a=autoFor(c,cid,ini,fim,lock);const ok=a&&!a.vazio;re.value=ok&&a.real!=null?a.real:'';me.value=ok&&a.meta!=null?a.meta:'';
+  if(lock){re.readOnly=me.readOnly=true}else if(ok){re.setAttribute('data-auto','1');me.setAttribute('data-auto','1')}
+  const h=f.querySelector(`[data-ahint="${q}"]`);if(h)h.innerHTML=autoHint(a,ok)}}
 function outMeta(c,r){const p=ating(c,r);const n=band(p);return p==null?'Preencha meta e realizado':`Atingimento ${pctTxt(p)} → nota <b>${n}</b>`}
 function plRow(p={}){const n=(p.atualizacoes||[]).filter(u=>u.autor==='colaborador').length;return `<div class="pl-row" data-pid="${esc(p.id||uid())}" data-st0="${esc(p.status||'Não iniciado')}">
  <label><span class="sm-l">Ação / comportamento esperado</span><input data-f="acao" value="${esc(p.acao)}"></label>
@@ -441,7 +482,7 @@ function vForm(a,fromDraft){
   const gs=[...new Set(S.formCrits.map(c=>c.grupo||'Geral'))];
   for(const g of gs){h+=`<div class="dimh">${esc(g)}</div>`;
    for(const c of S.formCrits.filter(c=>(c.grupo||'Geral')===g)){const r=a.respostas?.[c.id]||{};
-    h+=`<div class="crit"><div class="t"><b>${esc(c.titulo)}</b><span>${esc(c.descricao)}</span><br><small>${esc(TIPOS[c.tipo]||TIPOS.escala)}${(+c.peso||1)>1?' · peso '+c.peso:''}</small>${autoChip(c)}</div>${critInput(c,r)}<textarea data-ev="${esc(c.id)}" placeholder="Evidências / exemplos" aria-label="Evidências de ${esc(c.titulo)}">${esc(r.evid)}</textarea></div>`}}
+    h+=`<div class="crit"><div class="t"><b>${esc(c.titulo)}</b><span>${esc(c.descricao)}</span><br><small>${esc(TIPOS[c.tipo]||TIPOS.escala)}${(+c.peso||1)>1?' · peso '+c.peso:''}</small>${autoChip(c)}</div>${critInput(c,r,autoFor(c,a.colaboradorId,a.periodoIni,a.periodoFim,false))}<textarea data-ev="${esc(c.id)}" placeholder="Evidências / exemplos" aria-label="Evidências de ${esc(c.titulo)}">${esc(r.evid)}</textarea></div>`}}
  }
  h+=`</div>`;
  const T=[['pontosFortes','Pontos fortes / entregas a reconhecer'],['desenvolvimento','Pontos de desenvolvimento'],['percepcao','Percepção do colaborador na conversa'],['alinhamentos','Alinhamentos e expectativas da liderança']];
@@ -663,7 +704,8 @@ function vCrit(){
   <label class="f">Peso<select id="kP" name="peso">${[1,2,3].map(p=>`<option ${(+k?.peso||1)===p?'selected':''}>${p}</option>`).join('')}</select></label>
   <label class="f" style="grid-column:1/-1">O que observar<textarea id="kD" name="descricao">${esc(k?.descricao)}</textarea></label>
   ${tipo==='meta'?`<label class="f">Unidade <span class="hint">(ex.: visitas, R$, %)</span><input id="kU" name="unidade" value="${esc(k?.unidade)}"></label>
-  <label class="f">Melhor quando o realizado é<select id="kS" name="sentido"><option value="maior" ${k?.sentido!=='menor'?'selected':''}>Maior que a meta (ex.: visitas)</option><option value="menor" ${k?.sentido==='menor'?'selected':''}>Menor que a meta (ex.: retrabalho)</option></select></label>`:''}
+  <label class="f">Melhor quando o realizado é<select id="kS" name="sentido"><option value="maior" ${k?.sentido!=='menor'?'selected':''}>Maior que a meta (ex.: visitas)</option><option value="menor" ${k?.sentido==='menor'?'selected':''}>Menor que a meta (ex.: retrabalho)</option></select></label>
+  <label class="f">Puxar números de Metas <span class="hint">(opcional)</span><select id="kI" name="indicador"><option value="">— preencher à mão —</option>${S.inds.filter(i=>i.ativo!==false).map(i=>`<option value="${esc(i.id)}" ${k?.indicador===i.id?'selected':''}>${esc(i.nome)}</option>`).join('')}</select></label>`:''}
   <fieldset class="f" style="grid-column:1/-1;border:0;padding:0;margin:0"><legend style="font-weight:500;margin-bottom:4px">Vale para</legend><div style="display:flex;flex-wrap:wrap;gap:4px 20px">${S.eqs.map(e=>`<label class="check"><input type="checkbox" name="eq" value="${esc(e.k)}" ${k?.equipes?.includes(e.k)?'checked':''}> ${esc(e.nome)}</label>`).join('')}</div><span class="hint">Nenhuma marcada = vale para todas as equipes.</span></fieldset>
   <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap"><button class="btn pri" type="submit">${k?'Salvar critério':'Cadastrar critério'}</button>${k?'<button class="btn q" type="button" data-cancelk>Cancelar</button>':''}</div>
  </form></div>`;
@@ -672,7 +714,7 @@ function vCrit(){
  if(!all.length)h+=`<div class="empty mute">Nenhum critério cadastrado.</div>`;
  for(const g of gs){const L=all.filter(c=>(c.grupo||'Geral')===g);
   h+=`<div class="cgrp"><h3>${esc(g)} <span class="sm mute">(${L.filter(c=>c.ativo!==false).length} ativos)</span></h3>`+L.map((c,i)=>`<div class="crow ${c.ativo===false?'off':''}"><div><b>${esc(c.titulo)}</b><div class="sm mute">${esc(c.descricao||'')}</div>
-   <div class="tags"><span class="tag">${esc(TIPOS[c.tipo]||TIPOS.escala)}</span>${(+c.peso||1)>1?`<span class="tag">peso ${c.peso}</span>`:''}<span class="tag">${c.equipes?.length?c.equipes.map(eqNome).map(esc).join(', '):'Todas as equipes'}</span>${c.ativo===false?'<span class="tag dr">Desativado</span>':''}</div></div>
+   <div class="tags"><span class="tag">${esc(TIPOS[c.tipo]||TIPOS.escala)}</span>${(+c.peso||1)>1?`<span class="tag">peso ${c.peso}</span>`:''}${c.indicador&&S.inds.find(i=>i.id===c.indicador)?`<span class="tag cl">Puxa de Metas: ${esc(S.inds.find(i=>i.id===c.indicador).nome)}</span>`:''}<span class="tag">${c.equipes?.length?c.equipes.map(eqNome).map(esc).join(', '):'Todas as equipes'}</span>${c.ativo===false?'<span class="tag dr">Desativado</span>':''}</div></div>
    ${adm?`<div class="ac"><button class="btn q ic" data-mv="${esc(c.id)}" data-d="-1" aria-label="Subir ${esc(c.titulo)}" ${i===0?'disabled':''}>↑</button><button class="btn q ic" data-mv="${esc(c.id)}" data-d="1" aria-label="Descer ${esc(c.titulo)}" ${i===L.length-1?'disabled':''}>↓</button><button class="btn q" data-editk="${esc(c.id)}">Editar</button><button class="btn q" data-togk="${esc(c.id)}">${c.ativo===false?'Ativar':'Desativar'}</button><button class="btn dng" data-delk="${esc(c.id)}">Excluir</button></div>`:''}</div>`).join('')+`</div>`}
  h+=`<section class="sec card"><h3>Equipes</h3><p class="sm mute" style="margin:0 0 10px">Cada colaborador pertence a uma equipe, e cada critério pode valer para uma ou mais equipes.</p>
   <div class="alist">${S.eqs.map(e=>`<div class="aitem"><div><b>${esc(e.nome)}</b><div class="d">${S.colabs.filter(c=>c.equipe===e.k&&c.ativo!==false).length} colaboradores ativos · ${critsFor(e.k).length} critérios</div></div>${adm?`<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn q" data-reneq="${esc(e.k)}">Editar</button><button class="btn dng" data-deleq="${esc(e.k)}">Excluir</button></div>`:''}</div>`).join('')}</div>
@@ -752,6 +794,49 @@ async function salvaFoto(file){if(!file)return;
  try{const em=new Date().toISOString();await sbx(sb.from('usuarios').update({foto:url,foto_em:em}).eq('id',S.me));S.fotos[S.me]=url;S.fotoEm[S.me]=em;atualizaConta();toast('Foto atualizada.')}
  catch(e){toast(errMsg(e,'Não foi possível salvar a foto.'))}}
 
+/* ================= METAS ================= */
+function vMetas(){
+ const adm=canAdmin();S.mMes=S.mMes||mesAtual();
+ const comInd=S.eqs.filter(e=>indsFor(e.k).length);
+ if(!S.mEq||!S.eqs.some(e=>e.k===S.mEq))S.mEq=(comInd[0]||S.eqs[0])?.k||'';
+ const inds=indsFor(S.mEq),cols=S.colabs.filter(c=>c.ativo!==false&&c.equipe===S.mEq).sort((a,b)=>a.nome.localeCompare(b.nome));
+ let h=`<div class="toolbar"><div><h2>Metas e resultados</h2><p class="mute sm" style="margin:4px 0 0">Meta e realizado de cada colaborador no mês. Os números aparecem no perfil do colaborador e preenchem os critérios de meta × realizado.</p></div></div>
+ <div class="filters" style="grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))"><label class="f">Mês<input type="month" id="mMes" value="${esc(S.mMes)}"></label><label class="f">Equipe<select id="mEq">${S.eqs.map(e=>`<option value="${esc(e.k)}" ${e.k===S.mEq?'selected':''}>${esc(e.nome)}</option>`).join('')}</select></label></div>`;
+ if(!adm)h+=`<div class="note">Só a coordenação e a administração lançam metas e resultados. Você pode consultar.</div>`;
+ if(!inds.length)h+=`<div class="empty"><p><b>Nenhum indicador para esta equipe.</b></p><p class="mute">${adm?'Cadastre indicadores logo abaixo.':'Peça à coordenação para cadastrar.'}</p></div>`;
+ else if(!cols.length)h+=`<div class="empty mute">Nenhum colaborador ativo nesta equipe.</div>`;
+ else{
+  h+=`<div class="scroll"><table class="mtab" id="mtab"><thead><tr><th rowspan="2">Colaborador</th>${inds.map(i=>`<th colspan="3" class="ih">${esc(i.nome)} <span class="hint">(${esc(UNID[i.unidade]||i.unidade)})</span>${adm?`<br><button class="btn q" data-bulk="${esc(i.id)}" style="min-height:30px;padding:0 10px;font-size:13px;margin-top:4px">Mesma meta para todos</button>`:''}</th>`).join('')}</tr>
+   <tr>${inds.map(()=>'<th class="ih">Meta</th><th>Realizado</th><th>%</th>').join('')}</tr></thead><tbody>`+
+   cols.map(c=>`<tr><td><div class="nmw">${avatar(c.contaId,c.nome,'sm')}<b>${esc(c.nome)}</b></div></td>${inds.map(i=>{const r=resOf(c.id,S.mMes,i.id);const inp=(k,v)=>`<input class="mi" type="number" step="any" inputmode="decimal" data-c="${esc(c.id)}" data-i="${esc(i.id)}" data-k="${k}" data-o="${v??''}" value="${v??''}" ${adm?'':'disabled'} aria-label="${k==='meta'?'Meta':'Realizado'} de ${esc(i.nome)}, ${esc(c.nome)}">`;
+    return `<td style="border-left:2px solid var(--line)">${inp('meta',r?.meta)}</td><td>${inp('realizado',r?.realizado)}</td><td data-pc="${esc(c.id+'|'+i.id)}">${pctCell(i,r?.meta,r?.realizado)}</td>`}).join('')}</tr>`).join('')+
+   `</tbody><tfoot><tr><th>Total da equipe</th>${inds.map(i=>`<th data-tm="${esc(i.id)}" style="border-left:2px solid var(--line)"></th><th data-tr="${esc(i.id)}"></th><th data-tp="${esc(i.id)}"></th>`).join('')}</tr></tfoot></table></div>
+  <p class="sm mute">Valores em R$ e quantidades somam no total; percentuais fazem média. ${inds.some(i=>i.sentido==='menor')?'Em indicadores "quanto menor, melhor", o % compara a meta com o realizado ao contrário.':''}</p>`;
+  if(adm)h+=`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:6px 0 30px"><button class="btn pri" data-msave>Salvar alterações</button><button class="btn q" data-mcopy>Copiar metas de ${fm(mesAnt(S.mMes))}</button><span id="mDirty" class="sm" style="color:var(--warn)">${S.mDirty?'Alterações não salvas':''}</span></div>`;
+ }
+ if(adm)h+=indAdmin();
+ return h;
+}
+function metaTotais(){const t=$('#mtab');if(!t)return;for(const i of indsFor(S.mEq)){const v=k=>[...t.querySelectorAll(`input[data-i="${CSS.escape(i.id)}"][data-k="${k}"]`)].map(x=>x.value===''?null:+x.value);
+ const m=somaOuMedia(i,v('meta')),r=somaOuMedia(i,v('realizado'));const q=s=>t.querySelector(`[${s}="${CSS.escape(i.id)}"]`);q('data-tm').textContent=fmtInd(i,m);q('data-tr').textContent=fmtInd(i,r);q('data-tp').innerHTML=pctCell(i,m,r)}}
+function metaLive(inp){const tr=inp.closest('tr'),i=S.inds.find(x=>x.id===inp.dataset.i);if(!i)return;const g=k=>{const x=tr.querySelector(`input[data-i="${CSS.escape(i.id)}"][data-k="${k}"]`);return x&&x.value!==''?+x.value:null};
+ tr.querySelector(`[data-pc="${CSS.escape(inp.dataset.c+'|'+i.id)}"]`).innerHTML=pctCell(i,g('meta'),g('realizado'));S.mDirty=true;const d=$('#mDirty');if(d)d.textContent='Alterações não salvas';metaTotais()}
+async function metaSalvar(btn){const t=$('#mtab');if(!t)return;const cells={};
+ t.querySelectorAll('input.mi').forEach(x=>{const key=x.dataset.c+'|'+x.dataset.i;(cells[key]??={c:x.dataset.c,i:x.dataset.i,mud:false})[x.dataset.k]=x.value===''?null:+x.value;if(x.value!==x.dataset.o)cells[key].mud=true});
+ const rows=Object.values(cells).filter(x=>x.mud).map(x=>({colaborador_id:x.c,periodo:S.mMes,indicador_id:x.i,meta:x.meta??null,realizado:x.realizado??null,atualizado_por:S.me,atualizado_em:new Date().toISOString()}));
+ if(!rows.length){toast('Nenhuma alteração para salvar.');return}
+ btn.disabled=true;try{await sbx(sb.from('resultados').upsert(rows,{onConflict:'colaborador_id,periodo,indicador_id'}));S.mDirty=false;await reload();render();toast(`${rows.length} lançamento${rows.length>1?'s':''} salvo${rows.length>1?'s':''}.`)}
+ catch(e){btn.disabled=false;toast(errMsg(e,'Não foi possível salvar.'))}}
+function indAdmin(){const k=S.editI?S.inds.find(i=>i.id===S.editI):null;
+ return `<section class="sec card"><h3>Indicadores</h3><p class="sm mute" style="margin:0 0 12px">O que é acompanhado com meta e realizado. Para usar nos feedbacks, crie (ou edite) um critério do tipo "Meta × realizado" e escolha o indicador em "Puxar números de Metas".</p>
+  <div class="alist" style="margin-bottom:16px">${[...S.inds].sort((a,b)=>(a.ordem??0)-(b.ordem??0)).map(i=>`<div class="aitem" style="${i.ativo===false?'opacity:.6':''}"><div><b>${esc(i.nome)}</b><div class="d">${esc(UNID[i.unidade]||i.unidade)} · ${i.sentido==='menor'?'quanto menor, melhor':'quanto maior, melhor'} · ${i.equipes?.length?i.equipes.map(eqNome).map(esc).join(', '):'todas as equipes'}${i.ativo===false?' · desativado':''}</div></div>
+   <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn q" data-editi="${esc(i.id)}">Editar</button><button class="btn q" data-togi="${esc(i.id)}">${i.ativo===false?'Ativar':'Desativar'}</button><button class="btn dng" data-deli="${esc(i.id)}">Excluir</button></div></div>`).join('')||'<p class="mute">Nenhum indicador.</p>'}</div>
+  <form id="ifrm" class="grid" autocomplete="off"><label class="f">${k?'Editar indicador':'Novo indicador'}<input id="iN" name="nome" required maxlength="60" value="${esc(k?.nome||'')}" placeholder="Ex.: Acordos cumpridos"></label>
+   <label class="f">Unidade<select id="iU" name="unidade">${Object.entries(UNID).map(([v,t])=>`<option value="${esc(v)}" ${(k?.unidade||'qtd')===v?'selected':''}>${t}</option>`).join('')}</select></label>
+   <label class="f">Melhor quando o realizado é<select id="iS" name="sentido"><option value="maior" ${k?.sentido!=='menor'?'selected':''}>Maior que a meta</option><option value="menor" ${k?.sentido==='menor'?'selected':''}>Menor que a meta</option></select></label>
+   <fieldset class="f" style="grid-column:1/-1;border:0;padding:0;margin:0"><legend style="font-weight:500;margin-bottom:4px">Vale para</legend><div style="display:flex;flex-wrap:wrap;gap:4px 20px">${S.eqs.map(e=>`<label class="check"><input type="checkbox" name="ieq" value="${esc(e.k)}" ${k?.equipes?.includes(e.k)?'checked':''}> ${esc(e.nome)}</label>`).join('')}</div><span class="hint">Nenhuma marcada = todas as equipes.</span></fieldset>
+   <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn pri" type="submit">${k?'Salvar indicador':'Cadastrar indicador'}</button>${k?'<button class="btn q" type="button" data-canceli>Cancelar</button>':''}</div></form></section>`}
+
 /* ================= LEMBRETES ================= */
 function lembMsg(c,p){const n=diasAte(p.prazo),link=location.origin+location.pathname;
  const pz=!p.prazo?'':n<0?`, que venceu em ${fd(p.prazo)}`:n===0?', que vence hoje':`, com prazo em ${fd(p.prazo)}`;
@@ -804,6 +889,7 @@ function vMe(){
  const p=S.perfil;
  if(p&&S.meTab==='auto')return meHead(p)+meTabs()+lembBanner()+vMeAuto(p);
  if(p&&S.meTab==='plano')return meHead(p)+meTabs()+lembBanner()+vMePlano();
+ if(p&&S.meTab==='metas')return meHead(p)+meTabs()+lembBanner()+vMeMetas(p);
  if(!p)return `<div class="gate"><h2>Seu perfil ainda não foi liberado</h2><p>Você abriu o sistema de feedback, mas sua conta ainda não foi vinculada a um cadastro.</p><p class="mute">Avise seu supervisor: ele precisa abrir <b>Colaboradores</b>, editar seu cadastro e buscar a conta <b>${esc(S.myName||'com seu nome')}</b>.</p></div>`;
  const fb=[...(p.feedbacks||[])].sort(byDate),u=fb[0];
  const r=u?calc(u):null;
@@ -813,6 +899,8 @@ function vMe(){
  if(!u)return h+`<div class="empty"><p><b>Você ainda não tem feedbacks concluídos.</b></p><p class="mute">Quando sua liderança concluir um feedback, ele aparece aqui.</p></div>`;
  h+=`<div class="me-hero"><div class="big" style="margin:0"><b>${f2(r.m)}</b><div><b style="font-size:20px">${esc(classe(r.m))}</b><br><span class="sm mute">Último feedback em ${fd(u.dataFeedback)} · ${esc(per(u))}</span></div></div>
   <div class="card" style="margin:0"><h3>Sua evolução</h3><div class="evo">${[...fb].reverse().map(x=>{const m=calc(x).m;return `<div class="r ${x.id===u.id?'cur':''}"><span>${fd(x.dataFeedback)}</span><span class="bar"><i class="${m!=null&&m<2.5?'low':''}" style="width:${(m||0)/4*100}%"></i><em>${f2(m)}</em></span></div>`}).join('')}</div></div></div>`;
+ {const ms=mesesComDados(),inds=indsFor(p.equipeK);if(ms.length&&inds.length){const m=ms[0];
+  h+=`<section class="sec card"><div class="toolbar" style="margin-bottom:10px"><h3 style="font-size:18px;margin:0">Metas de ${fm(m)}</h3><button class="btn q" data-metab="metas" style="min-height:36px">Ver metas</button></div><div class="mmini">${inds.map(i=>{const r=resOf(p.colaboradorId,m,i.id),pp=r?atingInd(i,r.meta,r.realizado):null;return `<div class="r"><span>${esc(i.nome)}</span><span class="bar"><i class="${pp!=null&&pp<.75?'low':''}" style="width:${Math.min(100,(pp===Infinity?1:pp||0)*100)}%"></i><em>${r?fmtInd(i,r.realizado)+' / '+fmtInd(i,r.meta)+' · '+pctTxt(pp):'—'}</em></span></div>`}).join('')}</div></section>`}}
  const abertas=minhasAcoes().filter(({x})=>x.status!=='Concluído');
  if(abertas.length)h+=`<div class="note" style="margin-bottom:26px"><span>Você tem <b>${abertas.length} aç${abertas.length>1?'ões':'ão'} em aberto</b> no plano de ação${(()=>{const v=abertas.filter(({x})=>x.prazo&&diasAte(x.prazo)<=7).length;return v?`, ${v} com prazo vencido ou nos próximos 7 dias`:''})()}.</span><button class="btn" data-metab="plano" style="min-height:36px">Ver plano de ação</button></div>`;
  h+=`<section class="sec"><h2>Seus feedbacks</h2>`+fb.map((a,i)=>{const c=calc(a),rp=S.myResp?.fb?.[a.id];
@@ -849,7 +937,21 @@ function meHead(p){const fb=p.feedbacks||[],pend=fb.filter(a=>!S.myResp?.fb?.[a.
  return `<div class="toolbar"><div class="nmw" style="gap:16px">${avatar(S.me,p.nome,'lg')}<div><p class="mute sm" style="margin:0 0 4px">${esc(p.equipe||'')}${p.cargo?' · '+esc(p.cargo):''}</p><h2 style="font-size:30px">Olá, ${esc((p.nome||'').split(' ')[0])}</h2>${S.fotos[S.me]?'':'<button class="btn q" data-minhaconta style="margin-top:8px;min-height:36px">Adicionar foto</button>'}</div></div>${pend?`<span class="tag wn">${pend} feedback${pend>1?'s':''} aguardando sua ciência</span>`:''}</div>`}
 function minhasAcoes(){const L=[];for(const f of [...(S.perfil?.feedbacks||[])].sort(byDate))(f.plano||[]).forEach(x=>L.push({x,f}));return L}
 function meTabs(){const ab=minhasAcoes().filter(({x})=>x.status!=='Concluído').length;
- return `<div class="tabs" role="tablist"><button role="tab" data-metab="feedbacks" aria-selected="${S.meTab==='feedbacks'}">Meus feedbacks</button><button role="tab" data-metab="plano" aria-selected="${S.meTab==='plano'}">Plano de ação${ab?`<span class="cnt" aria-label="${ab} em aberto">${ab}</span>`:''}</button><button role="tab" data-metab="auto" aria-selected="${S.meTab==='auto'}">Autoavaliação</button></div>`}
+ return `<div class="tabs" role="tablist"><button role="tab" data-metab="feedbacks" aria-selected="${S.meTab==='feedbacks'}">Meus feedbacks</button><button role="tab" data-metab="plano" aria-selected="${S.meTab==='plano'}">Plano de ação${ab?`<span class="cnt" aria-label="${ab} em aberto">${ab}</span>`:''}</button>${temMetas()?`<button role="tab" data-metab="metas" aria-selected="${S.meTab==='metas'}">Metas</button>`:''}<button role="tab" data-metab="auto" aria-selected="${S.meTab==='auto'}">Autoavaliação</button></div>`}
+const temMetas=()=>!!S.perfil&&(indsFor(S.perfil.equipeK).length>0||S.myRes.length>0);
+function mesesComDados(){const ms=[...new Set(S.myRes.map(r=>r.periodo))].sort().reverse();return ms}
+function cardsMetas(per,cid,inds){return `<div class="mcards">${inds.map(i=>{const r=resOf(cid,per,i.id),p=r?atingInd(i,r.meta,r.realizado):null;
+ return `<div class="mcard"><h3>${esc(i.nome)}</h3>${r&&(r.meta!=null||r.realizado!=null)?`<div class="v">${fmtInd(i,r.realizado)}</div><div class="sm mute">de ${fmtInd(i,r.meta)} (meta)</div>
+  <span class="bar"><i class="${p!=null&&p<.75?'low':''}" style="width:${Math.min(100,(p===Infinity?1:p||0)*100)}%"></i><em>${pctTxt(p)}</em></span>`:'<p class="mute sm" style="margin:8px 0 0">Sem lançamento neste mês.</p>'}</div>`}).join('')}</div>`}
+function vMeMetas(p){const inds=indsFor(p.equipeK),ms=mesesComDados();const atual=mesAtual();
+ if(!S.meMes)S.meMes=ms[0]||atual;const opts=[...new Set([atual,...ms])].sort().reverse();
+ let h=`<section class="sec"><div class="toolbar"><div><h2 style="font-size:22px">Minhas metas</h2><p class="mute sm" style="margin:4px 0 0">Meta e realizado lançados pela liderança a cada mês.</p></div>
+  <label class="f" style="min-width:200px">Mês<select id="meMes">${opts.map(m=>`<option value="${m}" ${m===S.meMes?'selected':''}>${fm(m)}</option>`).join('')}</select></label></div>`;
+ if(!inds.length)return h+`<div class="empty mute">Ainda não há indicadores para a sua equipe.</div></section>`;
+ h+=cardsMetas(S.meMes,p.colaboradorId,inds);
+ const hist=ms.slice(0,6);
+ if(hist.length)h+=`<h3 style="font-size:18px;margin:6px 0 8px">Últimos meses</h3><div class="scroll"><table class="stack"><thead><tr><th>Mês</th>${inds.map(i=>`<th>${esc(i.nome)}</th>`).join('')}</tr></thead><tbody>${hist.map(m=>`<tr><td><b>${fm(m)}</b></td>${inds.map(i=>{const r=resOf(p.colaboradorId,m,i.id);return `<td>${r?`${fmtInd(i,r.realizado)} <span class="sm mute">/ ${fmtInd(i,r.meta)}</span> ${pctCell(i,r.meta,r.realizado)}`:'—'}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>`;
+ return h+`</section>`}
 function lembBanner(){const L=(S.myLemb||[]).filter(l=>!l.lido_em).slice().reverse();if(!L.length)return '';
  return `<div class="lemb" role="status"><h3>${L.length>1?L.length+' lembretes':'Lembrete'} da sua liderança</h3>${L.map(l=>`<div class="it"><div><p>${esc(l.mensagem)}</p><span class="sm mute">${fdt(l.criado_em)}${l.criado_por&&S.names[l.criado_por]?' · '+esc(S.names[l.criado_por]):''}</span></div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:start">${S.meTab!=='plano'?'<button class="btn" data-metab="plano" style="min-height:36px">Ver ação</button>':''}<button class="btn q" data-lido="${esc(l.id)}" style="min-height:36px">Ok, entendi</button></div></div>`).join('')}</div>`}
 function vMePlano(){const all=minhasAcoes(),F=S.planoF;
@@ -887,7 +989,7 @@ function autoForm(p,x){
  else{h+=`<div class="scale"><span><b>4</b> Acima do esperado</span><span><b>3</b> Dentro do esperado</span><span><b>2</b> Parcialmente dentro</span><span><b>1</b> Abaixo do esperado</span><span><b>N/A</b> Não se aplica</span></div><p class="sm mute" style="margin:0 0 6px">Seja sincero e dê exemplos: eles ajudam na conversa com a liderança.</p>`;
   for(const g of [...new Set(S.autoCrits.map(c=>c.grupo||'Geral'))]){h+=`<div class="dimh">${esc(g)}</div>`;
    for(const c of S.autoCrits.filter(c=>(c.grupo||'Geral')===g)){const r=v.respostas?.[c.id]||{};
-    h+=`<div class="crit"><div class="t"><b>${esc(c.titulo)}</b><span>${esc(c.descricao)}</span><br><small>${esc(TIPOS[c.tipo]||TIPOS.escala)}</small></div>${critInput(c,r)}<textarea data-ev="${esc(c.id)}" placeholder="Um exemplo do período" aria-label="Exemplo para ${esc(c.titulo)}">${esc(r.evid)}</textarea></div>`}}}
+    h+=`<div class="crit"><div class="t"><b>${esc(c.titulo)}</b><span>${esc(c.descricao)}</span><br><small>${esc(TIPOS[c.tipo]||TIPOS.escala)}</small></div>${critInput(c,r,sent?null:autoFor(c,p.colaboradorId,v.periodoIni,v.periodoFim,true))}<textarea data-ev="${esc(c.id)}" placeholder="Um exemplo do período" aria-label="Exemplo para ${esc(c.titulo)}">${esc(r.evid)}</textarea></div>`}}}
  h+=`</div><div class="card"><h3>Sua visão</h3><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))">
   <label class="f">O que você fez de melhor no período<textarea id="aForte" name="forte">${esc(v.forte)}</textarea></label>
   <label class="f">Onde você quer melhorar<textarea id="aMel" name="melhorar">${esc(v.melhorar)}</textarea></label>
@@ -939,19 +1041,20 @@ async function darCiencia(id){
 }
 
 /* ================= render / rotas ================= */
-const VIEWS=['painel','novo','historico','equipe','criterios','acessos'];
+const VIEWS=['painel','novo','historico','equipe','criterios','metas','acessos'];
 function render(){
  if(S.mode==='colab'){if(document.querySelector('.fbc'))S.openFb=new Set([...document.querySelectorAll('.fbc[open]')].map(x=>x.dataset.fb));$('#app').innerHTML=vMe();if($('#afrm')){restoreAutoDraft();liveAuto()}return}
  document.querySelectorAll('#nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+S.view));
  if(!S.ready)return;
  if(S.view==='novo'){openForm();return}
- $('#app').innerHTML=S.view==='historico'?vHist():S.view==='equipe'?vEquipe():S.view==='criterios'?vCrit():S.view==='acessos'?vAcessos():vPainel();
+ $('#app').innerHTML=S.view==='historico'?vHist():S.view==='equipe'?vEquipe():S.view==='criterios'?vCrit():S.view==='metas'?vMetas():S.view==='acessos'?vAcessos():vPainel();
+ if(S.view==='metas')metaTotais();
 }
 function refresh(){
  if(!S.ready)return;
  if(S.mode==='colab'){if(!document.activeElement?.closest('.fbc .in,.pac')&&!$('#afrm'))render();return}
- const busy=document.activeElement?.closest('#cfrm,#kfrm,#efrm,#ufrm,#tfrm');
- if(S.view!=='novo'&&!busy){if(S.view==='historico'&&$('#htab')){const L=filtered();$('#htab').innerHTML=histTable(L);$('#hcount').textContent=L.length+' registro'+(L.length===1?'':'s')}else render()}
+ const busy=document.activeElement?.closest('#cfrm,#kfrm,#efrm,#ufrm,#tfrm,#ifrm,#mtab');
+ if(S.view!=='novo'&&!busy&&!(S.view==='metas'&&S.mDirty)){if(S.view==='historico'&&$('#htab')){const L=filtered();$('#htab').innerHTML=histTable(L);$('#hcount').textContent=L.length+' registro'+(L.length===1?'':'s')}else render()}
  if(S.detail&&!document.activeElement?.closest('#sheet select'))openDetail(S.detail,true);
  else if(S.autoDetail&&$('#sheet').classList.contains('on')){const pn=$('#sheet .pn'),y=pn.scrollTop;$('#sheetBody').innerHTML=autoDetailHTML(S.autoDetail.cid,S.autoDetail.id);pn.scrollTop=y}
 }
@@ -998,6 +1101,16 @@ document.addEventListener('click',async e=>{
  else if(d.ciente)darCiencia(d.ciente);
  else if(d.acaoup)atualizaAcao(d.acaoup,d.ac,d.k,t);
  else if(d.lemb)openLemb(d.lemb,d.ac);
+ else if('msave' in d)metaSalvar(t);
+ else if('mcopy' in d){const ant=mesAnt(S.mMes);let n=0;document.querySelectorAll('#mtab input.mi[data-k="meta"]').forEach(x=>{if(x.value!=='')return;const r=S.res.find(q=>q.colaborador_id===x.dataset.c&&q.periodo===ant&&q.indicador_id===x.dataset.i);if(r?.meta!=null){x.value=r.meta;metaLive(x);n++}});toast(n?`${n} meta${n>1?'s':''} copiada${n>1?'s':''} de ${fm(ant)}. Confira e clique em Salvar.`:`Nada para copiar de ${fm(ant)}.`)}
+ else if(d.bulk){const i=S.inds.find(x=>x.id===d.bulk);const v=await askText(`Meta de ${i.nome} para todos (${fm(S.mMes)})`,'');if(v==null||v==='')return;const n=+String(v).replace(/\./g,'').replace(',','.');if(isNaN(n)){toast('Digite um número.');return}
+  document.querySelectorAll(`#mtab input.mi[data-i="${CSS.escape(i.id)}"][data-k="meta"]`).forEach(x=>{x.value=n;metaLive(x)});toast('Meta preenchida para todos. Clique em Salvar.')}
+ else if(d.editi){S.editI=d.editi;render();$('#iN')?.focus()}
+ else if('canceli' in d){S.editI=null;render()}
+ else if(d.togi){const i=S.inds.find(x=>x.id===d.togi);try{await sbx(sb.from('indicadores').update({ativo:i.ativo===false}).eq('id',i.id));await reload();render()}catch(x){toast(errMsg(x,'Não foi possível alterar.'))}}
+ else if(d.deli){const i=S.inds.find(x=>x.id===d.deli);const n=S.res.filter(r=>r.indicador_id===i.id).length;
+  if(!await ask('Excluir este indicador?',`"${i.nome}" será removido${n?` junto com ${n} lançamento${n>1?'s':''} de meta e realizado`:''}. Feedbacks já registrados não mudam. Para só pausar, use "Desativar".`,'Excluir'))return;
+  try{await sbx(sb.from('indicadores').delete().eq('id',i.id));if(S.editI===i.id)S.editI=null;await reload();render();toast('Indicador excluído.')}catch(x){toast(errMsg(x,'Não foi possível excluir.'))}}
  else if('lemsend' in d)sendLemb(t);
  else if('lemclose' in d)closeLemb();
  else if(d.planof){S.planoF=d.planof;render()}
@@ -1036,10 +1149,13 @@ document.addEventListener('change',async e=>{
  const t=e.target;
  if(t.closest('#frm')){
   if(t.id==='fColab'){const a=collect();a.colaboradorId=t.value;a.respostas={};rebuildForm(a,false);$('#fColab').focus();saveDraft();return}
+  if(t.id==='fIni'||t.id==='fFim'){const a=collect();refillAuto('#frm',a.colaboradorId,a.periodoIni,a.periodoFim,false)}
   live();saveDraft();return}
- if(t.closest('#afrm')){liveAuto();saveAutoDraft();return}
+ if(t.closest('#afrm')){if(t.id==='aIni'||t.id==='aFim'){const f=$('#afrm');refillAuto('#afrm',S.perfil?.colaboradorId,f.elements.periodoIni.value,f.elements.periodoFim.value,true)}liveAuto();saveAutoDraft();return}
  if(t.id==='fotoIn'){salvaFoto(t.files?.[0]);t.value='';return}
  if(t.name==='tema'&&t.closest('#sheet')){aplicaTema(t.value);return}
+ if(t.id==='mMes'||t.id==='mEq'){if(S.mDirty&&!await ask('Descartar alterações?','Há metas e resultados não salvos neste mês.','Descartar')){t.value=t.id==='mMes'?S.mMes:S.mEq;return}S.mDirty=false;if(t.id==='mMes')S.mMes=t.value||mesAtual();else S.mEq=t.value;render();return}
+ if(t.id==='meMes'){S.meMes=t.value;render();$('#meMes')?.focus();return}
  if(t.id==='uP'){const f=$('#ufrm');S.novoUser={nome:f.elements.nome.value,email:f.elements.email.value,papel:t.value};render();$('#uP').focus();return}
  if(t.id==='kTipo'){S.kTipo=t.value;const keep=kVals();render();kRestore(keep);$('#kTipo').focus();return}
  if(t.dataset.papel){try{await sbx(sb.from('usuarios').update({papel:t.value}).eq('id',t.dataset.papel));await reload();toast('Papel atualizado.')}catch(x){toast(errMsg(x,'Não foi possível alterar.'))}return}
@@ -1051,7 +1167,8 @@ document.addEventListener('change',async e=>{
 const kVals=()=>{const f=$('#kfrm');if(!f)return{};return {titulo:f.elements.titulo.value,grupo:f.elements.grupo.value,descricao:f.elements.descricao.value,peso:f.elements.peso.value,eq:[...f.querySelectorAll('[name=eq]:checked')].map(x=>x.value)}};
 const kRestore=v=>{const f=$('#kfrm');if(!f||!v.titulo&&!v.descricao)return;f.elements.titulo.value=v.titulo;f.elements.grupo.value=v.grupo;f.elements.descricao.value=v.descricao;f.elements.peso.value=v.peso;f.querySelectorAll('[name=eq]').forEach(x=>x.checked=v.eq.includes(x.value))};
 document.addEventListener('input',e=>{const t=e.target;
- if(t.closest('#frm')){if(t.dataset.real||t.dataset.meta)live();saveDraft()}
+ if(t.closest('#frm')){if(t.dataset.real||t.dataset.meta){const q=CSS.escape(t.dataset.real||t.dataset.meta);t.closest('.mt')?.querySelectorAll('[data-auto]').forEach(x=>x.removeAttribute('data-auto'));const h=$('#frm').querySelector(`[data-ahint="${q}"]`);if(h)h.textContent='';live()}saveDraft()}
+ if(t.classList?.contains('mi'))metaLive(t);
  if(t.closest('#afrm')){if(t.dataset.real||t.dataset.meta)liveAuto();saveAutoDraft()}
  if(t.id==='lq')searchUsers(t.value.trim());
  if(t.id==='fq'){S.f.q=t.value;const L=filtered();$('#htab').innerHTML=histTable(L);$('#hcount').textContent=L.length+' registro'+(L.length===1?'':'s')}});
@@ -1066,7 +1183,7 @@ document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target
    await reload();
    toast(S.editC?'Colaborador atualizado.':nome+' cadastrado.');S.editC=null;S.link=null;render();$('#cNome')?.focus()}catch(x){toast(errMsg(x,'Não foi possível salvar.'))}}
  else if(f.id==='kfrm'){const titulo=g('titulo');if(!titulo){toast('Informe o título do critério.');return}
-  const tipo=g('tipo');const data={titulo,grupo:g('grupo')||'Geral',descricao:g('descricao'),tipo,peso:+g('peso')||1,equipes:[...f.querySelectorAll('[name=eq]:checked')].map(x=>x.value),unidade:tipo==='meta'?g('unidade'):'',sentido:tipo==='meta'?(g('sentido')||'maior'):'maior'};
+  const tipo=g('tipo');const data={titulo,grupo:g('grupo')||'Geral',descricao:g('descricao'),tipo,peso:+g('peso')||1,equipes:[...f.querySelectorAll('[name=eq]:checked')].map(x=>x.value),unidade:tipo==='meta'?g('unidade'):'',sentido:tipo==='meta'?(g('sentido')||'maior'):'maior',indicador:tipo==='meta'?(g('indicador')||null):null};
   try{if(S.editK)await sbx(sb.from('criterios').update(data).eq('id',S.editK));
    else{const mx=Math.max(0,...S.crits.map(c=>c.ordem??0));await sbx(sb.from('criterios').insert({...data,ativo:true,ordem:mx+1}))}
    await reload();toast(S.editK?'Critério atualizado.':'Critério cadastrado.');S.editK=null;S.kTipo=null;render();$('#kT')?.focus()}catch(x){toast(errMsg(x,'Não foi possível salvar o critério.'))}}
@@ -1074,6 +1191,9 @@ document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target
   try{await sbx(sb.from('equipes').insert({id:'eq_'+uid(),nome,ordem:S.eqs.length+1}));await reload();render();toast('Equipe adicionada.')}catch(x){toast(errMsg(x,'Não foi possível salvar.'))}}
  else if(f.id==='ufrm'){const nome=g('nome'),email=g('email'),papel=g('papel'),colaborador_id=g('colaborador_id')||null;if(!nome||!email){toast('Informe nome e e-mail.');return}
   busy(f,true);try{const r=await chamarFuncao({acao:'criar',nome,email,papel,colaborador_id});S.novoUser=null;S.cred={nome,email:r.email,senha:r.senha,novo:true};await reload();render();$('.cred')?.scrollIntoView({block:'center'})}catch(x){busy(f,false);toast(x.message)}}
+ else if(f.id==='ifrm'){const nome=g('nome');if(!nome)return;const data={nome,unidade:g('unidade'),sentido:g('sentido'),equipes:[...f.querySelectorAll('[name=ieq]:checked')].map(x=>x.value)};
+  try{if(S.editI)await sbx(sb.from('indicadores').update(data).eq('id',S.editI));else await sbx(sb.from('indicadores').insert({...data,ordem:Math.max(0,...S.inds.map(i=>i.ordem??0))+1}));
+   S.editI=null;await reload();render();toast('Indicador salvo.')}catch(x){toast(errMsg(x,'Não foi possível salvar o indicador.'))}}
  else if(f.id==='tfrm'){const v=g('titulo').slice(0,60);if(!v)return;try{await sbx(sb.from('configuracoes').upsert({chave:'titulo',valor:v,editado_em:new Date().toISOString()},{onConflict:'chave'}));aplicaTitulo(v);toast('Nome do sistema atualizado.')}catch(x){toast(errMsg(x,'Não foi possível salvar.'))}}
  else if(f.id==='mfrm'){const v=g('nome').slice(0,80);if(!v)return;try{await sbx(sb.from('usuarios').update({nome:v}).eq('id',S.me));S.myName=v;S.names[S.me]=v;const u=S.allUsers.find(x=>x.id===S.me);if(u)u.nome=v;atualizaConta();toast('Nome atualizado.')}catch(x){toast(errMsg(x,'Não foi possível salvar.'))}}
  else if(f.id==='lfrm')doLogin(f);
@@ -1101,6 +1221,7 @@ async function carregaTitulo(){try{const d=await sbx(sb.from('configuracoes').se
 const mapColab=r=>({id:r.id,telefone:r.telefone||'',nome:r.nome,equipe:r.equipe||'',cargo:r.cargo||'',matricula:r.matricula||'',admissao:r.admissao||'',supervisorId:r.supervisor_id,contaId:r.usuario_id,ativo:r.ativo,criadoEm:r.criado_em});
 const mapAval=r=>({...(r.dados||{}),id:r.id,colaboradorId:r.colaborador_id,status:r.status,dataFeedback:r.data_feedback||r.dados?.dataFeedback||'',criadoPor:r.criado_por,criadoEm:r.criado_em,editadoPor:r.editado_por,editadoEm:r.editado_em});
 const mapAuto=r=>({...(r.dados||{}),id:r.id,status:r.status,criadoEm:r.criado_em,editadoEm:r.editado_em,enviadaEm:r.enviada_em||null});
+const mapRes=r=>({...r,meta:r.meta==null?null:+r.meta,realizado:r.realizado==null?null:+r.realizado});
 const mapEq=r=>({k:r.id,nome:r.nome,ordem:r.ordem});
 
 async function loadLider(){
@@ -1108,6 +1229,7 @@ async function loadLider(){
   sbx(sb.from('usuarios').select(COLS_USER)),sbx(sb.from('equipes').select('*').order('ordem')),sbx(sb.from('criterios').select('*')),
   sbx(sb.from('colaboradores').select('*')),sbx(sb.from('avaliacoes').select('*')),sbx(sb.from('ciencias').select('*')),sbx(sb.from('autoavaliacoes').select('*'))]);
  try{S.lembretes=await sbx(sb.from('lembretes').select('*').order('criado_em'))}catch(e){S.lembretes=[]}
+ try{S.inds=await sbx(sb.from('indicadores').select('*').order('ordem'));S.res=(await sbx(sb.from('resultados').select('*'))).map(mapRes)}catch(e){S.inds=[];S.res=[]}
  S.allUsers=us.map(mapUser);
  for(const u of S.allUsers)S.names[u.id]=u.nome;
  try{await carregaFotos(S.allUsers)}catch(e){}
@@ -1127,6 +1249,7 @@ async function loadColab(){
   sbx(sb.from('colaboradores').select('*').eq('usuario_id',S.me)),sbx(sb.from('equipes').select('*').order('ordem')),sbx(sb.from('criterios').select('*')),
   sbx(sb.from('avaliacoes').select('*').eq('status','Concluída')),sbx(sb.from('ciencias').select('*').eq('usuario_id',S.me)),sbx(sb.from('autoavaliacoes').select('*').eq('usuario_id',S.me))]);
  try{S.myLemb=await sbx(sb.from('lembretes').select('*').eq('usuario_id',S.me).order('criado_em'))}catch(e){S.myLemb=[]}
+ try{S.inds=await sbx(sb.from('indicadores').select('*').order('ordem'));S.myRes=(await sbx(sb.from('resultados').select('*'))).map(mapRes)}catch(e){S.inds=[];S.myRes=[]}
  S.eqs=eqs.length?eqs.map(mapEq):DEF_EQ;
  const col=cols[0];
  S.perfil=col?{colaboradorId:col.id,nome:col.nome,equipe:eqNome(col.equipe),equipeK:col.equipe||'',cargo:col.cargo||'',feedbacks:avs.map(mapAval)}:null;
