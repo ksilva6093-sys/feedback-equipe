@@ -223,6 +223,13 @@ label.f,.f{display:grid;gap:4px;font-size:14px;font-weight:500;align-content:sta
 @media(max-width:700px){.pac .pup{grid-template-columns:1fr}}
 .pac textarea{min-height:44px}
 .tag.cl{border-color:var(--rio);color:var(--good)}
+.tag.sn{border-color:var(--warn);color:var(--warn)}
+.lemb{background:light-dark(#FFF6E0,#2E2614);border-left:4px solid var(--warn);border-radius:10px;padding:14px 16px;margin-bottom:20px}
+.lemb h3{font-size:17px;margin-bottom:8px;color:var(--ink)}
+.lemb .it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:10px 0;border-top:1px solid light-dark(#F0DFB0,#4A3D1E)}
+.lemb .it p{margin:0;white-space:pre-wrap}
+.lemlinks{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.tabs .cnt{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:99px;background:var(--rio);color:var(--mar2);font-size:12px;line-height:20px}
 .auth{max-width:440px;margin:40px auto;border:1px solid var(--line);border-top:4px solid var(--rio);border-radius:12px;padding:26px}
 .auth h2{font-size:26px;margin-bottom:6px}
 .auth form{display:grid;gap:12px;margin-top:16px}
@@ -236,6 +243,7 @@ header .btn.out{color:#fff;border-color:rgb(255 255 255/.6);background:transpare
 </style>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Detalhe do feedback"><div class="bk" data-close></div><div class="pn" id="sheetBody"></div></div>
 <div class="modal" id="modal" role="alertdialog" aria-modal="true" aria-labelledby="mT" aria-describedby="mP"><div class="box"><h3 id="mT"></h3><p id="mP" class="mute"></p><div class="acts"><button class="btn q" id="mNo">Cancelar</button><button class="btn dng" id="mYes">Confirmar</button></div></div></div>
+<div class="modal" id="lem" role="dialog" aria-modal="true" aria-labelledby="lemT"><div class="box" style="max-width:580px" id="lemBox"></div></div>
 <div class="toast" id="toast" role="status"></div>
 
 <script src="config.js"></script>
@@ -289,7 +297,7 @@ const pctTxt=p=>p==null?'—':p===Infinity?'100%+':Math.round(p*100)+'%';
 
 /* ================= estado ================= */
 const S={view:'painel',colabs:[],avals:[],users:[],crits:[],eqs:DEF_EQ,resp:{},cmap:{},names:{},me:null,owner:false,papel:'Supervisor',ready:false,
- editId:null,detail:null,f:{c:'',eq:'',st:'',q:'',ano:''},scope:'todos',editC:null,editK:null,link:null,formCrits:[],hot:{},mode:null,perfil:null,myResp:null,auto:{},pubCrit:null,myAuto:null,meTab:'feedbacks',autoEdit:null,ok:{},allUsers:[],authTab:'entrar',fotos:{},fotoEm:{},titulo:''};
+ editId:null,detail:null,f:{c:'',eq:'',st:'',q:'',ano:''},scope:'todos',editC:null,editK:null,link:null,formCrits:[],hot:{},mode:null,perfil:null,myResp:null,auto:{},pubCrit:null,myAuto:null,meTab:'feedbacks',autoEdit:null,ok:{},allUsers:[],authTab:'entrar',fotos:{},fotoEm:{},titulo:'',lembretes:[],myLemb:[],planoF:'abertas'};
 let db=null,user=null,dl=null;
 const canAdmin=()=>S.owner||S.papel==='Coordenador';
 /* ---------- tema, título e fotos ---------- */
@@ -374,8 +382,8 @@ function vPainel(){
  h+=`<section class="sec"><h2>Plano de ação em acompanhamento</h2><p class="mute sm">Ações combinadas no último feedback de cada pessoa que ainda não foram concluídas.</p>`;
  if(!acoes.length)h+=`<div class="empty mute">Nenhuma ação em aberto.</div>`;
  else{acoes.sort((x,y)=>(x.p.prazo||'9').localeCompare(y.p.prazo||'9'));
-  h+=`<div class="alist">`+acoes.map(x=>`<div class="aitem"><div><b>${esc(x.p.acao)}</b><div class="d">${esc(x.a.nome)}${x.p.responsavel?' · resp.: '+esc(x.p.responsavel):''}${x.p.medida?' · medida: '+esc(x.p.medida):''}${(()=>{const u=ultAtu(x.p);return u?` · <b>atualizado pelo colaborador em ${fd((u.em||'').slice(0,10))}</b>`:''})()}</div></div>
-   <div style="text-align:right"><span class="tag ${late(x.p)?'late':''}">${x.p.prazo?(late(x.p)?'Venceu ':'Prazo ')+fd(x.p.prazo):'Sem prazo'}</span><div class="d">${esc(x.p.status||'Não iniciado')}</div></div></div>`).join('')+`</div>`}
+  h+=`<div class="alist">`+acoes.map(x=>`<div class="aitem"><div><b>${esc(x.p.acao)}</b><div class="d">${esc(x.a.nome)}${lembInfo(x.a.id,x.p)}${x.p.responsavel?' · resp.: '+esc(x.p.responsavel):''}${x.p.medida?' · medida: '+esc(x.p.medida):''}${(()=>{const u=ultAtu(x.p);return u?` · <b>atualizado pelo colaborador em ${fd((u.em||'').slice(0,10))}</b>`:''})()}</div></div>
+   <div style="text-align:right;display:grid;gap:6px;justify-items:end">${x.p.prazo?prazoTag(x.p):'<span class="tag">Sem prazo</span>'}<div class="d">${esc(x.p.status||'Não iniciado')}</div>${lembBtn(x.a.id,x.p,S.cmap[x.a.colaboradorId])}</div></div>`).join('')+`</div>`}
  return h+`</section>`;
 }
 
@@ -552,11 +560,17 @@ function critTable(a,prev,auto,autoLbl='Auto'){
 const fdt=s=>s?new Date(s).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'';
 function timeline(p){const L=p.atualizacoes||[];if(!L.length)return '';
  return `<ul class="tl" aria-label="Atualizações da ação">${L.slice().reverse().map(u=>`<li><span class="sm mute">${fdt(u.em)} · ${esc(u.nome||'')}${u.autor==='lideranca'?' (liderança)':''}</span>${u.status?` <span class="tag ${u.status==='Concluído'?'ok':''}">${esc(u.status)}</span>`:''}${u.texto?`<div>${esc(u.texto)}</div>`:''}</li>`).join('')}</ul>`}
+const diasAte=d=>d?Math.round((new Date(d+'T00:00')-new Date(hoje()+'T00:00'))/864e5):null;
+const prazoTag=p=>{if(!p.prazo)return '';const n=diasAte(p.prazo);const cls=p.status!=='Concluído'&&n<0?'late':p.status!=='Concluído'&&n<=7?'sn':'';
+ const t=p.status==='Concluído'?'Prazo '+fd(p.prazo):n<0?'Venceu '+fd(p.prazo):n===0?'Vence hoje':n<=7?`Vence em ${n} dia${n>1?'s':''}`:'Prazo '+fd(p.prazo);return `<span class="tag ${cls}">${t}</span>`};
+const lembsDe=(aid,acid)=>S.lembretes.filter(l=>l.avaliacao_id===aid&&l.acao_id===acid);
+function lembInfo(aid,p){const L=lembsDe(aid,p.id||'');if(!L.length)return '';const u=L[L.length-1];return ` · lembrete enviado em ${fd((u.criado_em||'').slice(0,10))}${u.lido_em?' (lido)':''}${L.length>1?` · ${L.length} lembretes`:''}`}
+function lembBtn(aid,p,colab){if(!colab||p.status==='Concluído'||(!colab.contaId&&!colab.telefone))return '';return `<button class="btn q" data-lemb="${esc(aid)}" data-ac="${esc(p.id||'')}" style="min-height:36px">Lembrete</button>`}
 const ultAtu=p=>(p.atualizacoes||[]).filter(u=>u.autor==='colaborador').slice(-1)[0];
 function planoHTML(a,editable){
  if(!(a.plano||[]).length)return '<p class="mute">Nenhuma ação registrada.</p>';
  return `<div class="alist">${a.plano.map((p,ix)=>`<div class="aitem"><div><b>${esc(p.acao)}</b><div class="d">${[p.medida&&'Medida: '+esc(p.medida),p.responsavel&&'Responsável: '+esc(p.responsavel)].filter(Boolean).join(' · ')}</div>${p.prazo?`<span class="tag ${late(p)?'late':''}" style="margin-top:6px">${late(p)?'Venceu':'Prazo'} ${fd(p.prazo)}</span>`:''} ${p.colab?'<span class="tag cl" style="margin-top:6px">Colaborador atualiza</span>':''}${timeline(p)}</div>
-  ${editable?`<select data-pl="${esc(a.id)}" data-i="${ix}" aria-label="Status da ação">${STATUS.map(s=>`<option ${s===(p.status||'Não iniciado')?'selected':''}>${s}</option>`).join('')}</select>`:`<span class="tag ${p.status==='Concluído'?'ok':''}">${esc(p.status||'Não iniciado')}</span>`}</div>`).join('')}</div>`;
+  ${editable?`<div style="display:grid;gap:6px;justify-items:end"><select data-pl="${esc(a.id)}" data-i="${ix}" aria-label="Status da ação">${STATUS.map(s=>`<option ${s===(p.status||'Não iniciado')?'selected':''}>${s}</option>`).join('')}</select>${a.status==='Concluída'?lembBtn(a.id,p,S.cmap[a.colaboradorId]):''}${lembInfo(a.id,p)?`<span class="sm mute">${lembInfo(a.id,p).slice(3)}</span>`:''}</div>`:`<span class="tag ${p.status==='Concluído'?'ok':''}">${esc(p.status||'Não iniciado')}</span>`}</div>`).join('')}</div>`;
 }
 function detailHTML(a){
  const r=calc(a),hist=concl(a.colaboradorId),c=S.cmap[a.colaboradorId];
@@ -610,6 +624,7 @@ function vEquipe(){
   <label class="f">Cargo/Função<input id="cCargo" name="cargo" value="${esc(c?.cargo)}"></label>
   <label class="f">Matrícula <span class="hint">(opcional)</span><input id="cMat" name="matricula" value="${esc(c?.matricula)}"></label>
   <label class="f">Data de admissão <span class="hint">(opcional)</span><input id="cAdm" type="date" name="admissao" value="${esc(c?.admissao)}"></label>
+  <label class="f">WhatsApp <span class="hint">(opcional, para lembretes)</span><input id="cTel" type="tel" name="telefone" inputmode="tel" placeholder="(86) 99999-9999" value="${esc(c?.telefone)}"></label>
   <label class="f">Supervisor responsável<select id="cSup" name="supervisorId"><option value="">—</option>${sups.map(u=>`<option value="${esc(u.id)}" ${(c?c.supervisorId:S.me)===u.id?'selected':''}>${esc(nm(u.id))}${u.id===S.me?' (você)':''}</option>`).join('')}</select></label>
   <div class="f" style="grid-column:1/-1"><span>Acesso do colaborador ao próprio perfil</span>
    <div id="linkBox">${linkBox()}</div>
@@ -737,6 +752,36 @@ async function salvaFoto(file){if(!file)return;
  try{const em=new Date().toISOString();await sbx(sb.from('usuarios').update({foto:url,foto_em:em}).eq('id',S.me));S.fotos[S.me]=url;S.fotoEm[S.me]=em;atualizaConta();toast('Foto atualizada.')}
  catch(e){toast(errMsg(e,'Não foi possível salvar a foto.'))}}
 
+/* ================= LEMBRETES ================= */
+function lembMsg(c,p){const n=diasAte(p.prazo),link=location.origin+location.pathname;
+ const pz=!p.prazo?'':n<0?`, que venceu em ${fd(p.prazo)}`:n===0?', que vence hoje':`, com prazo em ${fd(p.prazo)}`;
+ return `Olá, ${(c.nome||'').split(' ')[0]}! Passando para lembrar da ação "${p.acao}" do seu plano de ação${pz}. Atualize o status e registre suas evidências no sistema: ${link}`}
+function waLink(tel,msg){let d=String(tel||'').replace(/\D/g,'');if(!d)return '';if(d.length<=11)d='55'+d;return `https://wa.me/${d}?text=${encodeURIComponent(msg)}`}
+function mailLink(email,msg){return email?`mailto:${email}?subject=${encodeURIComponent('Lembrete: plano de ação')}&body=${encodeURIComponent(msg)}`:''}
+function openLemb(aid,acid){const a=S.avals.find(x=>x.id===aid),p=a?.plano?.find(x=>(x.id||'')===acid),c=a&&S.cmap[a.colaboradorId];if(!p||!c)return;
+ S.lemb={aid,acid,sent:false};const email=S.allUsers.find(u=>u.id===c.contaId)?.email||'';
+ $('#lemBox').innerHTML=`<h3 id="lemT">Lembrete para ${esc(c.nome)}</h3><p class="sm mute" style="margin:0 0 10px">Ação: <b>${esc(p.acao)}</b> ${p.prazo?prazoTag(p):''}</p>
+  <label class="f">Mensagem<textarea id="lemMsg" maxlength="2000" style="min-height:120px">${esc(lembMsg(c,p))}</textarea></label>
+  <p class="sm mute" style="margin:8px 0 0">${c.contaId?'O lembrete aparece em destaque no perfil do colaborador quando ele entrar no sistema.':'Este colaborador não tem acesso ao sistema; envie pelo WhatsApp.'}</p>
+  <div id="lemDone"></div>
+  <div class="acts">${c.contaId?'<button class="btn q" data-lemclose>Cancelar</button><button class="btn pri" data-lemsend>Enviar no sistema</button>':'<button class="btn q" data-lemclose>Fechar</button>'}</div>
+  ${!c.contaId?lemLinks(c,email):''}`;
+ $('#lem').classList.add('on');$('#lemMsg').focus();
+}
+function lemLinks(c,email){const msg=$('#lemMsg')?.value||'',wa=waLink(c.telefone,msg),ml=mailLink(email,msg);
+ if(!wa&&!ml)return '<p class="sm mute">Para enviar também por WhatsApp, cadastre o número do colaborador em Colaboradores.</p>';
+ return `<div class="lemlinks">${wa?`<a class="btn" href="${esc(wa)}" target="_blank" rel="noopener">Enviar também no WhatsApp</a>`:''}${ml?`<a class="btn q" href="${esc(ml)}">Enviar também por e-mail</a>`:''}</div>${wa?'':'<p class="sm mute" style="margin:8px 0 0">Para WhatsApp, cadastre o número do colaborador em Colaboradores.</p>'}`}
+async function sendLemb(btn){const {aid,acid}=S.lemb||{};const a=S.avals.find(x=>x.id===aid),p=a?.plano?.find(x=>(x.id||'')===acid),c=a&&S.cmap[a.colaboradorId];if(!p||!c?.contaId)return;
+ const msg=$('#lemMsg').value.trim();if(!msg){toast('Escreva a mensagem.');return}
+ btn.disabled=true;
+ try{await sbx(sb.from('lembretes').insert({usuario_id:c.contaId,colaborador_id:c.id,avaliacao_id:aid,acao_id:p.id||'',acao:p.acao,prazo:p.prazo||null,mensagem:msg,criado_por:S.me}));
+  const email=S.allUsers.find(u=>u.id===c.contaId)?.email||'';
+  $('#lemDone').innerHTML=`<div class="note" style="margin-top:12px"><b>Lembrete enviado no sistema.</b></div>${lemLinks(c,email)}`;
+  $('#lemBox .acts').innerHTML='<button class="btn pri" data-lemclose>Fechar</button>';$('#lemMsg').readOnly=true;
+  await reload();}
+ catch(e){btn.disabled=false;toast(errMsg(e,'Não foi possível enviar o lembrete.'))}}
+function closeLemb(){$('#lem').classList.remove('on');S.lemb=null}
+
 /* ================= AUTOAVALIAÇÕES (liderança) ================= */
 function autoList(cids){
  const L=[];for(const cid of cids)for(const x of autosDe(cid))L.push({cid,x});
@@ -746,7 +791,7 @@ function autoDetailHTML(cid,id){
  const c=S.cmap[cid],x=autoById(cid,id);if(!x)return '<p>Autoavaliação não encontrada.</p>';const r=calc(x),pend=autoPendente(cid)?.id===x.id;
  const fb=concl(cid).find(a=>a.autoRef===x.id);
  return `<div class="dh"><div><p class="mute sm" style="margin:0 0 4px">Autoavaliação · ${esc(eqNome(c?.equipe))}</p><h2>${esc(c?.nome)}</h2><p class="sm" style="margin:6px 0 0">Enviada em <b>${fd((x.enviadaEm||'').slice(0,10))}</b> · período ${esc(per(x))} ${pend?'<span class="tag wn">Aguardando conversa</span>':'<span class="tag ok">Conversada</span>'}</p></div><button class="btn q ic" data-close aria-label="Fechar">✕</button></div>
- <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px">${fb?`<button class="btn" data-open-fb="${esc(fb.id)}">Ver feedback que usou esta autoavaliação</button>`:`<button class="btn pri" data-fbfrom="${esc(cid)}" data-auto="${esc(x.id)}">Registrar feedback com base nela</button>`}</div>
+ <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px">${fb?`<button class="btn" data-open-fb="${esc(fb.id)}">Ver feedback que usou esta autoavaliação</button>`:`<button class="btn pri" data-fbfrom="${esc(cid)}" data-auto="${esc(x.id)}">Registrar feedback com base nela</button>`}<button class="btn dng" data-delauto="${esc(x.id)}">Excluir autoavaliação</button></div>
  <div class="big"><b>${f2(r.m)}</b><div><b style="font-size:20px">${esc(classe(r.m))}</b><br><span class="sm mute">Nota que o colaborador se deu · ${r.n} de ${r.total} critérios${r.na?' · '+r.na+' N/A':''}</span></div></div>
  <div class="dims">${Object.entries(r.dim).map(([k,v])=>`<div class="r"><span>${esc(k)}</span><span class="bar"><i class="${v<2.5?'low':''}" style="width:${v/4*100}%"></i><em>${f2(v)}</em></span></div>`).join('')}</div>
  ${[['forte','O que fez de melhor no período'],['melhorar','Onde quer melhorar'],['apoio','Apoio que pede da liderança']].map(([k,t])=>x[k]?`<div class="dsec"><h3>${t}</h3><p class="txt">${esc(x[k])}</p></div>`:'').join('')}
@@ -757,17 +802,19 @@ function openAuto(cid,id){S.detail=null;S.conta=false;S.autoDetail={cid,id};$('#
 /* ================= PERFIL DO COLABORADOR ================= */
 function vMe(){
  const p=S.perfil;
- if(p&&S.meTab==='auto')return meHead(p)+meTabs()+vMeAuto(p);
+ if(p&&S.meTab==='auto')return meHead(p)+meTabs()+lembBanner()+vMeAuto(p);
+ if(p&&S.meTab==='plano')return meHead(p)+meTabs()+lembBanner()+vMePlano();
  if(!p)return `<div class="gate"><h2>Seu perfil ainda não foi liberado</h2><p>Você abriu o sistema de feedback, mas sua conta ainda não foi vinculada a um cadastro.</p><p class="mute">Avise seu supervisor: ele precisa abrir <b>Colaboradores</b>, editar seu cadastro e buscar a conta <b>${esc(S.myName||'com seu nome')}</b>.</p></div>`;
  const fb=[...(p.feedbacks||[])].sort(byDate),u=fb[0];
  const r=u?calc(u):null;
  const pend=fb.filter(a=>!S.myResp?.fb?.[a.id]?.ciente).length;
  const acoes=[];for(const f of fb)(f.plano||[]).forEach(x=>{if(x.status!=='Concluído'||(x.atualizacoes||[]).slice(-1)[0]?.em>new Date(Date.now()-7*864e5).toISOString())acoes.push({x,f})});
- let h=meHead(p)+meTabs();
+ let h=meHead(p)+meTabs()+lembBanner();
  if(!u)return h+`<div class="empty"><p><b>Você ainda não tem feedbacks concluídos.</b></p><p class="mute">Quando sua liderança concluir um feedback, ele aparece aqui.</p></div>`;
  h+=`<div class="me-hero"><div class="big" style="margin:0"><b>${f2(r.m)}</b><div><b style="font-size:20px">${esc(classe(r.m))}</b><br><span class="sm mute">Último feedback em ${fd(u.dataFeedback)} · ${esc(per(u))}</span></div></div>
   <div class="card" style="margin:0"><h3>Sua evolução</h3><div class="evo">${[...fb].reverse().map(x=>{const m=calc(x).m;return `<div class="r ${x.id===u.id?'cur':''}"><span>${fd(x.dataFeedback)}</span><span class="bar"><i class="${m!=null&&m<2.5?'low':''}" style="width:${(m||0)/4*100}%"></i><em>${f2(m)}</em></span></div>`}).join('')}</div></div></div>`;
- if(acoes.length)h+=`<section class="sec"><h2>Seu plano de ação</h2><p class="mute sm">Combinados com a sua liderança. Nas ações liberadas, atualize o status e registre o que você fez — a liderança acompanha.</p><div class="alist">${acoes.map(({x,f})=>planoColab(x,f)).join('')}</div></section>`;
+ const abertas=minhasAcoes().filter(({x})=>x.status!=='Concluído');
+ if(abertas.length)h+=`<div class="note" style="margin-bottom:26px"><span>Você tem <b>${abertas.length} aç${abertas.length>1?'ões':'ão'} em aberto</b> no plano de ação${(()=>{const v=abertas.filter(({x})=>x.prazo&&diasAte(x.prazo)<=7).length;return v?`, ${v} com prazo vencido ou nos próximos 7 dias`:''})()}.</span><button class="btn" data-metab="plano" style="min-height:36px">Ver plano de ação</button></div>`;
  h+=`<section class="sec"><h2>Seus feedbacks</h2>`+fb.map((a,i)=>{const c=calc(a),rp=S.myResp?.fb?.[a.id];
   return `<details class="fbc" data-fb="${esc(a.id)}" ${(S.openFb?S.openFb.has(a.id):i===0)?'open':''}><summary><span><b>${fd(a.dataFeedback)}</b> · ${esc(per(a))}<br><span class="sm mute">Liderança: ${esc(a.lideranca||'—')} · ${rp?.ciente?'Ciência dada':'Aguardando sua ciência'}</span></span><span class="score ${c.m!=null&&c.m<2.5?'low':''}">${f2(c.m)}</span></summary><div class="in">
    <div class="dims">${Object.entries(c.dim).map(([k,v])=>`<div class="r"><span>${esc(k)}</span><span class="bar"><i class="${v<2.5?'low':''}" style="width:${v/4*100}%"></i><em>${f2(v)}</em></span></div>`).join('')}</div>
@@ -784,7 +831,8 @@ function vMe(){
 }
 function planoColab(p,f){const k=esc(f.id+'_'+(p.id||''));
  return `<div class="pac"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:start"><div><b>${esc(p.acao)}</b><div class="sm mute">${[p.medida&&'Medida: '+esc(p.medida),p.responsavel&&'Responsável: '+esc(p.responsavel),'Feedback de '+fd(f.dataFeedback)].filter(Boolean).join(' · ')}</div></div>
-  <div style="display:flex;gap:6px;flex-wrap:wrap">${p.prazo?`<span class="tag ${late(p)?'late':''}">${late(p)?'Venceu':'Prazo'} ${fd(p.prazo)}</span>`:''}<span class="tag ${p.status==='Concluído'?'ok':''}">${esc(p.status||'Não iniciado')}</span></div></div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap">${prazoTag(p)}<span class="tag ${p.status==='Concluído'?'ok':''}">${esc(p.status||'Não iniciado')}</span></div></div>
+  ${(()=>{const L=(S.myLemb||[]).filter(l=>l.avaliacao_id===f.id&&l.acao_id===(p.id||''));return L.length?`<p class="sm" style="margin:0;color:var(--warn)">Lembrete da liderança em ${fd((L[L.length-1].criado_em||'').slice(0,10))}</p>`:''})()}
   ${p.colab&&p.id?`<div class="pup"><label class="f">Status<select id="ps_${k}" data-pst="${k}">${STATUS.map(s=>`<option ${s===(p.status||'Não iniciado')?'selected':''}>${s}</option>`).join('')}</select></label>
    <label class="f">Evidência ou comentário <span class="hint">(o que você fez, link de certificado etc.)</span><textarea id="pt_${k}" data-ptx="${k}" maxlength="2000"></textarea></label>
    <button class="btn pri" data-acaoup="${esc(f.id)}" data-ac="${esc(p.id)}" data-k="${k}">Registrar</button></div>`:`<p class="sm mute" style="margin:0">Esta ação é acompanhada pela liderança.</p>`}
@@ -799,7 +847,20 @@ async function atualizaAcao(aid,acid,k,btn){
  catch(e){btn.disabled=false;const m=String(e?.message||'');toast(/liberou|permiss|encontrada/i.test(m)?m:errMsg(e,'Não foi possível registrar. Tente de novo.'))}}
 function meHead(p){const fb=p.feedbacks||[],pend=fb.filter(a=>!S.myResp?.fb?.[a.id]?.ciente).length;
  return `<div class="toolbar"><div class="nmw" style="gap:16px">${avatar(S.me,p.nome,'lg')}<div><p class="mute sm" style="margin:0 0 4px">${esc(p.equipe||'')}${p.cargo?' · '+esc(p.cargo):''}</p><h2 style="font-size:30px">Olá, ${esc((p.nome||'').split(' ')[0])}</h2>${S.fotos[S.me]?'':'<button class="btn q" data-minhaconta style="margin-top:8px;min-height:36px">Adicionar foto</button>'}</div></div>${pend?`<span class="tag wn">${pend} feedback${pend>1?'s':''} aguardando sua ciência</span>`:''}</div>`}
-function meTabs(){return `<div class="tabs" role="tablist"><button role="tab" data-metab="feedbacks" aria-selected="${S.meTab==='feedbacks'}">Meus feedbacks</button><button role="tab" data-metab="auto" aria-selected="${S.meTab==='auto'}">Autoavaliação</button></div>`}
+function minhasAcoes(){const L=[];for(const f of [...(S.perfil?.feedbacks||[])].sort(byDate))(f.plano||[]).forEach(x=>L.push({x,f}));return L}
+function meTabs(){const ab=minhasAcoes().filter(({x})=>x.status!=='Concluído').length;
+ return `<div class="tabs" role="tablist"><button role="tab" data-metab="feedbacks" aria-selected="${S.meTab==='feedbacks'}">Meus feedbacks</button><button role="tab" data-metab="plano" aria-selected="${S.meTab==='plano'}">Plano de ação${ab?`<span class="cnt" aria-label="${ab} em aberto">${ab}</span>`:''}</button><button role="tab" data-metab="auto" aria-selected="${S.meTab==='auto'}">Autoavaliação</button></div>`}
+function lembBanner(){const L=(S.myLemb||[]).filter(l=>!l.lido_em).slice().reverse();if(!L.length)return '';
+ return `<div class="lemb" role="status"><h3>${L.length>1?L.length+' lembretes':'Lembrete'} da sua liderança</h3>${L.map(l=>`<div class="it"><div><p>${esc(l.mensagem)}</p><span class="sm mute">${fdt(l.criado_em)}${l.criado_por&&S.names[l.criado_por]?' · '+esc(S.names[l.criado_por]):''}</span></div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:start">${S.meTab!=='plano'?'<button class="btn" data-metab="plano" style="min-height:36px">Ver ação</button>':''}<button class="btn q" data-lido="${esc(l.id)}" style="min-height:36px">Ok, entendi</button></div></div>`).join('')}</div>`}
+function vMePlano(){const all=minhasAcoes(),F=S.planoF;
+ const L=all.filter(({x})=>F==='todas'||(F==='concluidas'?x.status==='Concluído':x.status!=='Concluído'));
+ const cnt={abertas:all.filter(({x})=>x.status!=='Concluído').length,concluidas:all.filter(({x})=>x.status==='Concluído').length,todas:all.length};
+ let h=`<section class="sec"><div class="toolbar"><div><h2 style="font-size:22px">Meu plano de ação</h2><p class="mute sm" style="margin:4px 0 0">Combinados com a sua liderança. Nas ações liberadas, atualize o status e registre o que você fez.</p></div>
+  <div class="seg-tg" role="group" aria-label="Filtrar ações">${[['abertas','Em aberto'],['concluidas','Concluídas'],['todas','Todas']].map(([k,t])=>`<button data-planof="${k}" aria-pressed="${F===k}">${t} (${cnt[k]})</button>`).join('')}</div></div>`;
+ if(!all.length)return h+`<div class="empty"><p><b>Você ainda não tem ações no plano.</b></p><p class="mute">Elas aparecem aqui quando a liderança concluir um feedback com plano de ação.</p></div></section>`;
+ if(!L.length)return h+`<div class="empty mute">Nenhuma ação ${F==='concluidas'?'concluída':'em aberto'}.</div></section>`;
+ return h+`<div class="alist">${L.map(({x,f})=>planoColab(x,f)).join('')}</div></section>`}
+
 function myCrits(p){const pc=S.pubCrit;if(!pc)return [];const k=p.equipeK||pc.equipes?.find(e=>e.nome===p.equipe)?.k||'';
  return (pc.criterios||[]).filter(c=>!c.equipes?.length||c.equipes.includes(k)).map(({equipes,...c})=>c)}
 function vMeAuto(p){
@@ -927,6 +988,13 @@ document.addEventListener('click',async e=>{
  else if(d.reneq){const eq=S.eqs.find(x=>x.k===d.reneq);const n=await askText('Renomear equipe',eq.nome);if(n){try{await sbx(sb.from('equipes').update({nome:n}).eq('id',eq.k));await reload()}catch(x){toast(errMsg(x,'Não foi possível salvar.'))}}}
  else if(d.ciente)darCiencia(d.ciente);
  else if(d.acaoup)atualizaAcao(d.acaoup,d.ac,d.k,t);
+ else if(d.lemb)openLemb(d.lemb,d.ac);
+ else if('lemsend' in d)sendLemb(t);
+ else if('lemclose' in d)closeLemb();
+ else if(d.planof){S.planoF=d.planof;render()}
+ else if(d.lido){try{await sbx(sb.from('lembretes').update({lido_em:new Date().toISOString()}).eq('id',d.lido));await reload();render()}catch(x){toast(errMsg(x,'Não foi possível marcar como lido.'))}}
+ else if(d.delauto){const x=Object.values(S.auto).flatMap(v=>v.itens).find(i=>i.id===d.delauto);if(!x||!await ask('Excluir esta autoavaliação?','A autoavaliação será apagada para você e para o colaborador. Isso não pode ser desfeito.','Excluir'))return;
+  try{await sbx(sb.from('autoavaliacoes').delete().eq('id',d.delauto));closeDetail();await reload();toast('Autoavaliação excluída.')}catch(e2){toast(errMsg(e2,'Não foi possível excluir.'))}}
  else if(d.resetpw){const u=S.allUsers.find(x=>x.id===d.resetpw);if(!u||!await ask('Gerar nova senha?',`${u.nome} vai receber uma senha provisória nova e a atual deixa de funcionar.`,'Gerar senha'))return;
   try{const r=await chamarFuncao({acao:'redefinir',id:u.id});S.cred={nome:u.nome,email:u.email,senha:r.senha,novo:false};render();$('.cred')?.scrollIntoView({block:'center'})}catch(x){toast(x.message)}}
  else if('copycred' in d){try{await navigator.clipboard.writeText(S.credMsg||'');toast('Mensagem copiada.')}catch(x){toast('Não foi possível copiar.')}}
@@ -952,7 +1020,7 @@ document.addEventListener('click',async e=>{
 });
 function askText(t,v){return new Promise(r=>{const m=$('#modal'),back=document.activeElement;$('#mT').textContent=t;$('#mP').innerHTML=`<input id="mIn" aria-label="${esc(t)}" value="${esc(v)}">`;$('#mYes').textContent='Salvar';m.classList.add('on');$('#mIn').focus();
  const done=x=>{m.classList.remove('on');$('#mYes').onclick=$('#mNo').onclick=null;back?.focus?.();r(x)};$('#mYes').onclick=()=>done($('#mIn').value.trim());$('#mNo').onclick=()=>done(null)})}
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#modal').classList.contains('on'))$('#mNo').click();else if(S.detail||S.autoDetail||S.conta)closeDetail()}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#modal').classList.contains('on'))$('#mNo').click();else if($('#lem').classList.contains('on'))closeLemb();else if(S.detail||S.autoDetail||S.conta)closeDetail()}
  if((e.key==='Enter'||e.key===' ')&&e.target.matches('tr[data-open]')){e.preventDefault();openDetail(e.target.dataset.open)}});
 document.addEventListener('click',e=>{const tr=e.target.closest('tr[data-open]');if(tr)openDetail(tr.dataset.open)});
 document.addEventListener('change',async e=>{
@@ -982,7 +1050,7 @@ document.addEventListener('focusin',e=>{if(e.target.id==='lq'&&!e.target.value)s
 document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,g=n=>f.elements[n]?.value.trim()??'';
  if(f.id==='cfrm'){const nome=g('nome');if(!nome){toast('Informe o nome.');return}
   const old=S.editC?S.cmap[S.editC]:null;
-  const data={nome,equipe:g('equipe')||null,cargo:g('cargo'),matricula:g('matricula'),admissao:g('admissao')||null,supervisor_id:g('supervisorId')||null,usuario_id:S.link||null};
+  const data={nome,telefone:g('telefone'),equipe:g('equipe')||null,cargo:g('cargo'),matricula:g('matricula'),admissao:g('admissao')||null,supervisor_id:g('supervisorId')||null,usuario_id:S.link||null};
   try{
    if(S.editC)await sbx(sb.from('colaboradores').update(data).eq('id',S.editC));
    else await sbx(sb.from('colaboradores').insert({...data,ativo:true,criado_por:S.me}));
@@ -1021,7 +1089,7 @@ async function carregaFotos(list){
  for(let i=0;i<need.length;i+=50){const rows=await sbx(sb.from('usuarios').select('id,foto,foto_em').in('id',need.slice(i,i+50)));for(const r of rows){if(r.foto)S.fotos[r.id]=r.foto;else delete S.fotos[r.id];S.fotoEm[r.id]=r.foto_em}}
 }
 async function carregaTitulo(){try{const d=await sbx(sb.from('configuracoes').select('valor').eq('chave','titulo').maybeSingle());if(d)aplicaTitulo(d.valor)}catch(e){}}
-const mapColab=r=>({id:r.id,nome:r.nome,equipe:r.equipe||'',cargo:r.cargo||'',matricula:r.matricula||'',admissao:r.admissao||'',supervisorId:r.supervisor_id,contaId:r.usuario_id,ativo:r.ativo,criadoEm:r.criado_em});
+const mapColab=r=>({id:r.id,telefone:r.telefone||'',nome:r.nome,equipe:r.equipe||'',cargo:r.cargo||'',matricula:r.matricula||'',admissao:r.admissao||'',supervisorId:r.supervisor_id,contaId:r.usuario_id,ativo:r.ativo,criadoEm:r.criado_em});
 const mapAval=r=>({...(r.dados||{}),id:r.id,colaboradorId:r.colaborador_id,status:r.status,dataFeedback:r.data_feedback||r.dados?.dataFeedback||'',criadoPor:r.criado_por,criadoEm:r.criado_em,editadoPor:r.editado_por,editadoEm:r.editado_em});
 const mapAuto=r=>({...(r.dados||{}),id:r.id,status:r.status,criadoEm:r.criado_em,editadoEm:r.editado_em,enviadaEm:r.enviada_em||null});
 const mapEq=r=>({k:r.id,nome:r.nome,ordem:r.ordem});
@@ -1030,6 +1098,7 @@ async function loadLider(){
  const [us,eqs,crs,cols,avs,cis,aus]=await Promise.all([
   sbx(sb.from('usuarios').select(COLS_USER)),sbx(sb.from('equipes').select('*').order('ordem')),sbx(sb.from('criterios').select('*')),
   sbx(sb.from('colaboradores').select('*')),sbx(sb.from('avaliacoes').select('*')),sbx(sb.from('ciencias').select('*')),sbx(sb.from('autoavaliacoes').select('*'))]);
+ try{S.lembretes=await sbx(sb.from('lembretes').select('*').order('criado_em'))}catch(e){S.lembretes=[]}
  S.allUsers=us.map(mapUser);
  for(const u of S.allUsers)S.names[u.id]=u.nome;
  try{await carregaFotos(S.allUsers)}catch(e){}
@@ -1048,6 +1117,7 @@ async function loadColab(){
  const [cols,eqs,crs,avs,cis,aus]=await Promise.all([
   sbx(sb.from('colaboradores').select('*').eq('usuario_id',S.me)),sbx(sb.from('equipes').select('*').order('ordem')),sbx(sb.from('criterios').select('*')),
   sbx(sb.from('avaliacoes').select('*').eq('status','Concluída')),sbx(sb.from('ciencias').select('*').eq('usuario_id',S.me)),sbx(sb.from('autoavaliacoes').select('*').eq('usuario_id',S.me))]);
+ try{S.myLemb=await sbx(sb.from('lembretes').select('*').eq('usuario_id',S.me).order('criado_em'))}catch(e){S.myLemb=[]}
  S.eqs=eqs.length?eqs.map(mapEq):DEF_EQ;
  const col=cols[0];
  S.perfil=col?{colaboradorId:col.id,nome:col.nome,equipe:eqNome(col.equipe),equipeK:col.equipe||'',cargo:col.cargo||'',feedbacks:avs.map(mapAval)}:null;
