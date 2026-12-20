@@ -243,6 +243,16 @@ label.f,.f{display:grid;gap:4px;font-size:14px;font-weight:500;align-content:sta
 .imp textarea{min-height:110px;font-family:ui-monospace,Consolas,monospace;font-size:13px;margin-top:10px}
 .prevw{border:2px solid var(--rio);border-radius:12px;padding:16px;margin-top:16px}
 .prevw .ok{color:var(--good)}.prevw .bad{color:var(--bad)}
+.ygrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr));gap:14px;margin-bottom:14px}
+.ycard{border:1px solid var(--line);border-radius:12px;padding:14px 14px 8px}
+.ycard h3{font-size:16px;margin:0;color:var(--ink)}.ycard .sum{font-size:14px;margin:2px 0 6px}
+.ychart{position:relative;height:210px}.ychart svg{display:block;overflow:visible}
+.ychart .tip{position:absolute;pointer-events:none;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.45;box-shadow:0 4px 14px rgb(0 0 0/.15);white-space:nowrap;z-index:3;display:none}
+.ylegend{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:0 0 10px}
+.ylegend span{display:inline-flex;align-items:center;gap:6px}
+.ylegend i{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--brand)}
+.ylegend b{display:inline-block;width:20px;border-top:2px dashed var(--mute)}
+.modo{margin-bottom:14px}
 .mmini{display:grid;gap:8px}.mmini .r{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;align-items:center;font-size:14px}
 .lemb{background:light-dark(#FFF6E0,#2E2614);border-left:4px solid var(--warn);border-radius:10px;padding:14px 16px;margin-bottom:20px}
 .lemb h3{font-size:17px;margin-bottom:8px;color:var(--ink)}
@@ -410,7 +420,12 @@ function vPainel(){
  h+=`</section>`;
  if(rasc)h+=`<div class="note">Há ${rasc} feedback${rasc>1?'s':''} em rascunho (não visível${rasc>1?'is':''} ao colaborador). <a href="#historico" data-rasc>Ver rascunhos</a></div>`;
  {const m=mesAtual(),eqs=S.eqs.filter(e=>indsFor(e.k).length&&S.res.some(r=>r.periodo===m&&S.cmap[r.colaborador_id]?.equipe===e.k));
-  if(eqs.length){h+=`<section class="sec"><div class="toolbar"><div><h2 style="font-size:22px">Metas de ${fm(m)}</h2><p class="mute sm" style="margin:4px 0 0">Total da equipe no mês, somando os lançamentos de cada colaborador.</p></div><a class="btn q" href="#metas">Abrir Metas</a></div>`;
+  const pm=S.pModo||'mes',ano=String(new Date().getFullYear()),eqsAno=S.eqs.filter(e=>indsFor(e.k).length&&S.res.some(r=>r.periodo.startsWith(ano+'-')&&S.cmap[r.colaborador_id]?.equipe===e.k));
+  if(pm==='ano'&&eqsAno.length){h+=`<section class="sec"><div class="toolbar"><div><h2 style="font-size:22px">Metas de ${ano}</h2><p class="mute sm" style="margin:4px 0 0">Soma da equipe em cada mês. Passe o mouse sobre um mês para ver os valores.</p></div><div style="display:flex;gap:10px;flex-wrap:wrap"><div class="seg-tg" role="group" aria-label="Visualização"><button data-pmodo="mes" aria-pressed="false">Mês</button><button data-pmodo="ano" aria-pressed="true">Ano</button></div><a class="btn q" href="#metas">Abrir Metas</a></div></div>`;
+   for(const e of eqsAno){h+=`<h3 style="font-size:17px;margin:12px 0 8px">${esc(e.nome)}</h3>`+anoHTML(indsFor(e.k),ano,new Set(S.colabs.filter(c=>c.equipe===e.k).map(c=>c.id)),'p'+e.k)}
+   h+=`</section>`}
+  else if(eqs.length||eqsAno.length){h+=`<section class="sec"><div class="toolbar"><div><h2 style="font-size:22px">Metas de ${fm(m)}</h2><p class="mute sm" style="margin:4px 0 0">Total da equipe no mês, somando os lançamentos de cada colaborador.</p></div><div style="display:flex;gap:10px;flex-wrap:wrap"><div class="seg-tg" role="group" aria-label="Visualização"><button data-pmodo="mes" aria-pressed="true">Mês</button><button data-pmodo="ano" aria-pressed="false">Ano</button></div><a class="btn q" href="#metas">Abrir Metas</a></div></div>`;
+   if(!eqs.length)h+=`<p class="mute">Nenhum lançamento em ${fm(m)} ainda.</p>`;
    for(const e of eqs){const ids=new Set(S.colabs.filter(c=>c.equipe===e.k&&c.ativo!==false).map(c=>c.id));h+=`<h3 style="font-size:16px;margin:10px 0 6px">${esc(e.nome)}</h3><div class="mmini">${indsFor(e.k).map(i=>{const R=S.res.filter(r=>r.periodo===m&&r.indicador_id===i.id&&ids.has(r.colaborador_id));const mt=somaOuMedia(i,R.map(r=>r.meta)),rl=somaOuMedia(i,R.map(r=>r.realizado)),pp=atingInd(i,mt,rl);
     return `<div class="r"><span>${esc(i.nome)}</span><span class="bar"><i class="${pp!=null&&pp<.75?'low':''}" style="width:${Math.min(100,(pp===Infinity?1:pp||0)*100)}%"></i><em>${fmtInd(i,rl)} / ${fmtInd(i,mt)} · ${pctTxt(pp)}</em></span></div>`}).join('')}</div>`}
    h+=`</section>`}}
@@ -801,14 +816,62 @@ async function salvaFoto(file){if(!file)return;
  try{const em=new Date().toISOString();await sbx(sb.from('usuarios').update({foto:url,foto_em:em}).eq('id',S.me));S.fotos[S.me]=url;S.fotoEm[S.me]=em;atualizaConta();toast('Foto atualizada.')}
  catch(e){toast(errMsg(e,'Não foi possível salvar a foto.'))}}
 
+/* ================= GRÁFICOS DO ANO ================= */
+const MESN=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const anosDisp=rows=>[...new Set([String(new Date().getFullYear()),...rows.map(r=>r.periodo.slice(0,4))])].sort().reverse();
+function fmtComp(ind,v){if(v==null||isNaN(v))return '';const a=Math.abs(v),pre=ind.unidade==='R$'?'R$ ':'',suf=ind.unidade==='%'?'%':'';
+ const n=a>=1e6?(v/1e6).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mi':a>=1e4?(v/1e3).toLocaleString('pt-BR',{maximumFractionDigits:0})+' mil':v.toLocaleString('pt-BR',{maximumFractionDigits:a<10?1:0});return pre+n+suf}
+function niceMax(v){if(!v||v<=0)return 1;const e=Math.pow(10,Math.floor(Math.log10(v))),f=v/e;return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*e}
+/* série do ano: para cada mês, soma (ou média, em %) dos colaboradores escolhidos */
+function serieAno(ind,ano,ids){const R=resRows().filter(r=>r.indicador_id===ind.id&&r.periodo.startsWith(ano+'-')&&ids.has(r.colaborador_id));
+ return MESN.map((n,k)=>{const per=`${ano}-${String(k+1).padStart(2,'0')}`,L=R.filter(r=>r.periodo===per);return {k,per,meta:somaOuMedia(ind,L.map(r=>r.meta)),real:somaOuMedia(ind,L.map(r=>r.realizado))}})}
+S.charts={};
+function anoHTML(inds,ano,ids,key){
+ const blocos=inds.map(i=>{const pts=serieAno(i,ano,ids);S.charts[key+i.id]={ind:i,pts};
+  const vm=pts.filter(p=>p.meta!=null),vr=pts.filter(p=>p.real!=null);
+  const tm=somaOuMedia(i,vm.map(p=>p.meta)),tr=somaOuMedia(i,vr.map(p=>p.real)),pp=atingInd(i,tm,tr);
+  return `<div class="ycard"><h3>${esc(i.nome)}</h3><p class="sum mute">${vr.length||vm.length?`${i.unidade==='%'?'Média':'Acumulado'} no ano: <b style="color:var(--ink)">${fmtInd(i,tr)}</b> de ${fmtInd(i,tm)} (meta) · ${pctCell(i,tm,tr)}`:'Sem lançamentos neste ano.'}</p>
+   <div class="ychart" data-chart="${esc(key+i.id)}" role="img" aria-label="${esc(i.nome)} em ${ano}: realizado e meta por mês. Valores na tabela abaixo."></div></div>`}).join('');
+ const tab=`<details style="margin-top:4px"><summary class="sm" style="cursor:pointer;min-height:44px;display:flex;align-items:center">Ver tabela com os números</summary><div class="scroll"><table class="stack"><thead><tr><th>Mês</th>${inds.map(i=>`<th>${esc(i.nome)}</th>`).join('')}</tr></thead><tbody>${MESN.map((n,k)=>`<tr><td><b>${n}/${ano}</b></td>${inds.map(i=>{const p=S.charts[key+i.id].pts[k];return `<td>${p.real==null&&p.meta==null?'—':`${fmtInd(i,p.real)} <span class="sm mute">/ ${fmtInd(i,p.meta)}</span> ${pctCell(i,p.meta,p.real)}`}</td>`}).join('')}</tr>`).join('')}</tbody></table></div></details>`;
+ return `<div class="ylegend" aria-hidden="true"><span><i></i>Realizado</span><span><b></b>Meta</span></div><div class="ygrid">${blocos}</div>${tab}`}
+let chartRO=null;
+function drawCharts(){if(chartRO)chartRO.disconnect();const els=[...document.querySelectorAll('.ychart[data-chart]')];if(!els.length)return;
+ chartRO=new ResizeObserver(es=>es.forEach(e=>drawChart(e.target)));els.forEach(el=>{drawChart(el);chartRO.observe(el)})}
+function drawChart(el){const d=S.charts[el.dataset.chart];if(!d)return;const W=el.clientWidth;if(W<50)return;const H=el.clientHeight||210;
+ const {ind,pts}=d,mL=56,mR=10,mT=12,mB=24,pw=W-mL-mR,ph=H-mT-mB;
+ const mx=niceMax(Math.max(0,...pts.flatMap(p=>[p.meta,p.real]).filter(v=>v!=null))*1.05);
+ const y=v=>mT+ph-(v/mx)*ph,band=pw/12,bw=Math.min(24,band*.6),x0=k=>mL+band*k;
+ let g='';for(let t=0;t<=4;t++){const v=mx*t/4,yy=y(v);g+=`<line x1="${mL}" x2="${W-mR}" y1="${yy}" y2="${yy}" stroke="var(--line)" stroke-width="1"/><text x="${mL-6}" y="${yy+4}" text-anchor="end" font-size="11" fill="var(--mute)">${esc(fmtComp(ind,v))}</text>`}
+ let bars='';pts.forEach(p=>{if(p.real==null||p.real<=0)return;const bx=x0(p.k)+(band-bw)/2,top=y(Math.min(p.real,mx)),bh=mT+ph-top,r=Math.min(4,bh);
+  bars+=`<path d="M${bx},${mT+ph} V${top+r} Q${bx},${top} ${bx+r},${top} H${bx+bw-r} Q${bx+bw},${top} ${bx+bw},${top+r} V${mT+ph} Z" fill="var(--brand)"/>`});
+ let segs=[],cur=[];pts.forEach(p=>{if(p.meta==null){if(cur.length)segs.push(cur);cur=[];return}cur.push(p)});if(cur.length)segs.push(cur);
+ const meta=segs.map(sg=>{let dd='';sg.forEach((p,i)=>{const yy=y(Math.min(p.meta,mx)),xa=x0(p.k)+band*.12,xb=x0(p.k)+band*.88;dd+=(i?` L${xa},${yy}`:`M${xa},${yy}`)+` L${xb},${yy}`});return `<path d="${dd}" fill="none" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="6 4" stroke-linejoin="round"/>`}).join('');
+ const xl=pts.map(p=>`<text x="${x0(p.k)+band/2}" y="${H-6}" text-anchor="middle" font-size="11" fill="var(--mute)">${MESN[p.k]}</text>`).join('');
+ const hits=pts.map(p=>`<rect data-k="${p.k}" x="${x0(p.k)}" y="${mT}" width="${band}" height="${ph}" fill="transparent"/>`).join('');
+ el.innerHTML=`<svg width="${W}" height="${H}" aria-hidden="true"><line x1="${mL}" x2="${W-mR}" y1="${mT+ph}" y2="${mT+ph}" stroke="var(--field)" stroke-width="1"/>${g}${bars}${meta}${xl}<line class="hov" x1="0" x2="0" y1="${mT}" y2="${mT+ph}" stroke="var(--field)" stroke-width="1" style="display:none"/>${hits}</svg><div class="tip"></div>`;
+ const tip=el.querySelector('.tip'),hov=el.querySelector('.hov');
+ el.querySelectorAll('rect[data-k]').forEach(rc=>{const p=pts[+rc.dataset.k];
+  rc.addEventListener('pointerenter',()=>{const pc=atingInd(ind,p.meta,p.real);tip.innerHTML=`<b>${MESN[p.k]}/${p.per.slice(0,4)}</b><br>Realizado: <b>${fmtInd(ind,p.real)}</b><br>Meta: ${fmtInd(ind,p.meta)}<br>Atingimento: ${pctTxt(pc)}`;tip.style.display='block';
+   const cx=x0(p.k)+band/2;hov.setAttribute('x1',cx);hov.setAttribute('x2',cx);hov.style.display='';const tw=tip.offsetWidth;tip.style.left=Math.max(0,Math.min(W-tw,cx-tw/2))+'px';tip.style.top='-8px';tip.style.transform='translateY(-100%)'});
+  rc.addEventListener('pointerleave',()=>{tip.style.display='none';hov.style.display='none'})})}
+
 /* ================= METAS ================= */
 function vMetas(){
  const adm=canAdmin();S.mMes=S.mMes||mesAtual();
  const comInd=S.eqs.filter(e=>indsFor(e.k).length);
  if(!S.mEq||!S.eqs.some(e=>e.k===S.mEq))S.mEq=(comInd[0]||S.eqs[0])?.k||'';
  const inds=indsFor(S.mEq),cols=S.colabs.filter(c=>c.ativo!==false&&c.equipe===S.mEq).sort((a,b)=>a.nome.localeCompare(b.nome));
- let h=`<div class="toolbar"><div><h2>Metas e resultados</h2><p class="mute sm" style="margin:4px 0 0">Meta e realizado de cada colaborador no mês. Os números aparecem no perfil do colaborador e preenchem os critérios de meta × realizado.</p></div></div>
- <div class="filters" style="grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))"><label class="f">Mês<input type="month" id="mMes" value="${esc(S.mMes)}"></label><label class="f">Equipe<select id="mEq">${S.eqs.map(e=>`<option value="${esc(e.k)}" ${e.k===S.mEq?'selected':''}>${esc(e.nome)}</option>`).join('')}</select></label></div>`;
+ const modo=S.mModo||'mes';
+ let h=`<div class="toolbar"><div><h2>Metas e resultados</h2><p class="mute sm" style="margin:4px 0 0">Meta e realizado de cada colaborador. Os números aparecem no perfil do colaborador e preenchem os critérios de meta × realizado.</p></div>
+  <div class="seg-tg" role="group" aria-label="Visualização"><button data-mmodo="mes" aria-pressed="${modo==='mes'}">Mês (lançar)</button><button data-mmodo="ano" aria-pressed="${modo==='ano'}">Ano (gráficos)</button></div></div>`;
+ if(modo==='ano'){S.mAno=S.mAno||String(new Date().getFullYear());const anos=anosDisp(S.res);const todos=S.colabs.filter(c=>c.equipe===S.mEq).sort((a,b)=>a.nome.localeCompare(b.nome));
+  if(S.mColab&&!todos.some(c=>c.id===S.mColab))S.mColab='';
+  h+=`<div class="filters" style="grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr))"><label class="f">Ano<select id="mAno">${anos.map(a=>`<option ${a===S.mAno?'selected':''}>${a}</option>`).join('')}</select></label><label class="f">Equipe<select id="mEq">${S.eqs.map(e=>`<option value="${esc(e.k)}" ${e.k===S.mEq?'selected':''}>${esc(e.nome)}</option>`).join('')}</select></label>
+   <label class="f">Colaborador<select id="mColab"><option value="">Equipe toda (soma)</option>${todos.map(c=>`<option value="${esc(c.id)}" ${c.id===S.mColab?'selected':''}>${esc(c.nome)}${c.ativo===false?' (inativo)':''}</option>`).join('')}</select></label></div>`;
+  if(!inds.length)return h+`<div class="empty mute">Nenhum indicador para esta equipe.</div>`;
+  const ids=new Set(S.mColab?[S.mColab]:todos.map(c=>c.id));
+  return h+`<p class="sm mute" style="margin:0 0 10px">${S.mColab?'Números de '+esc(S.cmap[S.mColab]?.nome||''):'Soma dos colaboradores da equipe em cada mês'} · passe o mouse sobre um mês para ver os valores.</p>`+anoHTML(inds,S.mAno,ids,'m')}
+ h+=`<div class="filters" style="grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))"><label class="f">Mês<input type="month" id="mMes" value="${esc(S.mMes)}"></label><label class="f">Equipe<select id="mEq">${S.eqs.map(e=>`<option value="${esc(e.k)}" ${e.k===S.mEq?'selected':''}>${esc(e.nome)}</option>`).join('')}</select></label></div>`;
  if(!adm)h+=`<div class="note">Só a coordenação e a administração lançam metas e resultados. Você pode consultar.</div>`;
  if(!inds.length)h+=`<div class="empty"><p><b>Nenhum indicador para esta equipe.</b></p><p class="mute">${adm?'Cadastre indicadores logo abaixo.':'Peça à coordenação para cadastrar.'}</p></div>`;
  else if(!cols.length)h+=`<div class="empty mute">Nenhum colaborador ativo nesta equipe.</div>`;
@@ -1022,11 +1085,14 @@ function mesesComDados(){const ms=[...new Set(S.myRes.map(r=>r.periodo))].sort()
 function cardsMetas(per,cid,inds){return `<div class="mcards">${inds.map(i=>{const r=resOf(cid,per,i.id),p=r?atingInd(i,r.meta,r.realizado):null;
  return `<div class="mcard"><h3>${esc(i.nome)}</h3>${r&&(r.meta!=null||r.realizado!=null)?`<div class="v">${fmtInd(i,r.realizado)}</div><div class="sm mute">de ${fmtInd(i,r.meta)} (meta)</div>
   <span class="bar"><i class="${p!=null&&p<.75?'low':''}" style="width:${Math.min(100,(p===Infinity?1:p||0)*100)}%"></i><em>${pctTxt(p)}</em></span>`:'<p class="mute sm" style="margin:8px 0 0">Sem lançamento neste mês.</p>'}</div>`}).join('')}</div>`}
-function vMeMetas(p){const inds=indsFor(p.equipeK),ms=mesesComDados();const atual=mesAtual();
+function vMeMetas(p){const inds=indsFor(p.equipeK),ms=mesesComDados();const atual=mesAtual();const modo=S.meModo||'mes';
  if(!S.meMes)S.meMes=ms[0]||atual;const opts=[...new Set([atual,...ms])].sort().reverse();
+ S.meAno=S.meAno||(ms[0]||atual).slice(0,4);const anos=anosDisp(S.myRes);
  let h=`<section class="sec"><div class="toolbar"><div><h2 style="font-size:22px">Minhas metas</h2><p class="mute sm" style="margin:4px 0 0">Meta e realizado lançados pela liderança a cada mês.</p></div>
-  <label class="f" style="min-width:200px">Mês<select id="meMes">${opts.map(m=>`<option value="${m}" ${m===S.meMes?'selected':''}>${fm(m)}</option>`).join('')}</select></label></div>`;
+  <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end"><div class="seg-tg" role="group" aria-label="Visualização"><button data-memodo="mes" aria-pressed="${modo==='mes'}">Mês</button><button data-memodo="ano" aria-pressed="${modo==='ano'}">Ano</button></div>
+  ${modo==='mes'?`<label class="f" style="min-width:180px">Mês<select id="meMes">${opts.map(m=>`<option value="${m}" ${m===S.meMes?'selected':''}>${fm(m)}</option>`).join('')}</select></label>`:`<label class="f" style="min-width:140px">Ano<select id="meAno">${anos.map(a=>`<option ${a===S.meAno?'selected':''}>${a}</option>`).join('')}</select></label>`}</div></div>`;
  if(!inds.length)return h+`<div class="empty mute">Ainda não há indicadores para a sua equipe.</div></section>`;
+ if(modo==='ano')return h+anoHTML(inds,S.meAno,new Set([p.colaboradorId]),'c')+`</section>`;
  h+=cardsMetas(S.meMes,p.colaboradorId,inds);
  const hist=ms.slice(0,6);
  if(hist.length)h+=`<h3 style="font-size:18px;margin:6px 0 8px">Últimos meses</h3><div class="scroll"><table class="stack"><thead><tr><th>Mês</th>${inds.map(i=>`<th>${esc(i.nome)}</th>`).join('')}</tr></thead><tbody>${hist.map(m=>`<tr><td><b>${fm(m)}</b></td>${inds.map(i=>{const r=resOf(p.colaboradorId,m,i.id);return `<td>${r?`${fmtInd(i,r.realizado)} <span class="sm mute">/ ${fmtInd(i,r.meta)}</span> ${pctCell(i,r.meta,r.realizado)}`:'—'}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>`;
@@ -1122,12 +1188,13 @@ async function darCiencia(id){
 /* ================= render / rotas ================= */
 const VIEWS=['painel','novo','historico','equipe','criterios','metas','acessos'];
 function render(){
- if(S.mode==='colab'){if(document.querySelector('.fbc'))S.openFb=new Set([...document.querySelectorAll('.fbc[open]')].map(x=>x.dataset.fb));$('#app').innerHTML=vMe();if($('#afrm')){restoreAutoDraft();liveAuto()}return}
+ if(S.mode==='colab'){if(document.querySelector('.fbc'))S.openFb=new Set([...document.querySelectorAll('.fbc[open]')].map(x=>x.dataset.fb));$('#app').innerHTML=vMe();if($('#afrm')){restoreAutoDraft();liveAuto()}drawCharts();return}
  document.querySelectorAll('#nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+S.view));
  if(!S.ready)return;
  if(S.view==='novo'){openForm();return}
  $('#app').innerHTML=S.view==='historico'?vHist():S.view==='equipe'?vEquipe():S.view==='criterios'?vCrit():S.view==='metas'?vMetas():S.view==='acessos'?vAcessos():vPainel();
  if(S.view==='metas')metaTotais();
+ drawCharts();
 }
 function refresh(){
  if(!S.ready)return;
@@ -1181,6 +1248,9 @@ document.addEventListener('click',async e=>{
  else if(d.acaoup)atualizaAcao(d.acaoup,d.ac,d.k,t);
  else if(d.lemb)openLemb(d.lemb,d.ac);
  else if('msave' in d)metaSalvar(t);
+ else if(d.mmodo){if(S.mDirty&&d.mmodo!=='mes'&&!await ask('Descartar alterações?','Há metas e resultados não salvos neste mês.','Descartar'))return;S.mDirty=false;S.mModo=d.mmodo;render()}
+ else if(d.memodo){S.meModo=d.memodo;render()}
+ else if(d.pmodo){S.pModo=d.pmodo;render()}
  else if(d.impmodelo)impModelo(d.impmodelo);
  else if(d.impfile){if(S.mDirty){toast('Salve ou descarte as alterações da tabela antes de importar.');return}S.impKind=d.impfile;$('#impIn').click()}
  else if(d.imppaste){S.impPaste=d.imppaste;S.imp=null;render();$('#impTxt')?.focus()}
@@ -1242,6 +1312,8 @@ document.addEventListener('change',async e=>{
  if(t.name==='tema'&&t.closest('#sheet')){aplicaTema(t.value);return}
  if(t.id==='mMes'||t.id==='mEq'){if(S.mDirty&&!await ask('Descartar alterações?','Há metas e resultados não salvos neste mês.','Descartar')){t.value=t.id==='mMes'?S.mMes:S.mEq;return}S.mDirty=false;if(t.id==='mMes')S.mMes=t.value||mesAtual();else S.mEq=t.value;render();return}
  if(t.id==='meMes'){S.meMes=t.value;render();$('#meMes')?.focus();return}
+ if(t.id==='meAno'){S.meAno=t.value;render();$('#meAno')?.focus();return}
+ if(t.id==='mAno'||t.id==='mColab'){if(t.id==='mAno')S.mAno=t.value;else S.mColab=t.value;render();$('#'+t.id)?.focus();return}
  if(t.id==='uP'){const f=$('#ufrm');S.novoUser={nome:f.elements.nome.value,email:f.elements.email.value,papel:t.value};render();$('#uP').focus();return}
  if(t.id==='kTipo'){S.kTipo=t.value;const keep=kVals();render();kRestore(keep);$('#kTipo').focus();return}
  if(t.dataset.papel){try{await sbx(sb.from('usuarios').update({papel:t.value}).eq('id',t.dataset.papel));await reload();toast('Papel atualizado.')}catch(x){toast(errMsg(x,'Não foi possível alterar.'))}return}
