@@ -236,6 +236,13 @@ label.f,.f{display:grid;gap:4px;font-size:14px;font-weight:500;align-content:sta
 .mcard h3{font-size:16px;margin-bottom:6px;color:var(--ink)}
 .mcard .v{font-size:30px;font-weight:600;line-height:1.1;color:var(--brand)}
 .mcard .bar{margin-top:10px}
+.imp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:14px}
+.imp>div{border:1px solid var(--line);border-radius:10px;padding:14px}
+.imp h4{margin:0 0 6px;font-size:16px;color:var(--head)}
+.imp .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.imp textarea{min-height:110px;font-family:ui-monospace,Consolas,monospace;font-size:13px;margin-top:10px}
+.prevw{border:2px solid var(--rio);border-radius:12px;padding:16px;margin-top:16px}
+.prevw .ok{color:var(--good)}.prevw .bad{color:var(--bad)}
 .mmini{display:grid;gap:8px}.mmini .r{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;align-items:center;font-size:14px}
 .lemb{background:light-dark(#FFF6E0,#2E2614);border-left:4px solid var(--warn);border-radius:10px;padding:14px 16px;margin-bottom:20px}
 .lemb h3{font-size:17px;margin-bottom:8px;color:var(--ink)}
@@ -813,6 +820,7 @@ function vMetas(){
    `</tbody><tfoot><tr><th>Total da equipe</th>${inds.map(i=>`<th data-tm="${esc(i.id)}" style="border-left:2px solid var(--line)"></th><th data-tr="${esc(i.id)}"></th><th data-tp="${esc(i.id)}"></th>`).join('')}</tr></tfoot></table></div>
   <p class="sm mute">Valores em R$ e quantidades somam no total; percentuais fazem média. ${inds.some(i=>i.sentido==='menor')?'Em indicadores "quanto menor, melhor", o % compara a meta com o realizado ao contrário.':''}</p>`;
   if(adm)h+=`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:6px 0 30px"><button class="btn pri" data-msave>Salvar alterações</button><button class="btn q" data-mcopy>Copiar metas de ${fm(mesAnt(S.mMes))}</button><span id="mDirty" class="sm" style="color:var(--warn)">${S.mDirty?'Alterações não salvas':''}</span></div>`;
+  if(adm)h+=impCard(inds);
  }
  if(adm)h+=indAdmin();
  return h;
@@ -836,6 +844,77 @@ function indAdmin(){const k=S.editI?S.inds.find(i=>i.id===S.editI):null;
    <label class="f">Melhor quando o realizado é<select id="iS" name="sentido"><option value="maior" ${k?.sentido!=='menor'?'selected':''}>Maior que a meta</option><option value="menor" ${k?.sentido==='menor'?'selected':''}>Menor que a meta</option></select></label>
    <fieldset class="f" style="grid-column:1/-1;border:0;padding:0;margin:0"><legend style="font-weight:500;margin-bottom:4px">Vale para</legend><div style="display:flex;flex-wrap:wrap;gap:4px 20px">${S.eqs.map(e=>`<label class="check"><input type="checkbox" name="ieq" value="${esc(e.k)}" ${k?.equipes?.includes(e.k)?'checked':''}> ${esc(e.nome)}</label>`).join('')}</div><span class="hint">Nenhuma marcada = todas as equipes.</span></fieldset>
    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn pri" type="submit">${k?'Salvar indicador':'Cadastrar indicador'}</button>${k?'<button class="btn q" type="button" data-canceli>Cancelar</button>':''}</div></form></section>`}
+
+/* ---------- importar metas / realizado ---------- */
+const nrm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\(.*?\)/g,' ').replace(/[^a-z0-9%$]+/g,' ').trim();
+const KIND={meta:'metas',realizado:'realizado'};
+function impCard(inds){const P=S.imp;
+ const box=(k,t,d)=>`<div><h4>${t}</h4><p class="sm mute" style="margin:0">${d}</p>
+  <div class="acts"><button class="btn q" data-impmodelo="${k}">Baixar modelo</button><button class="btn" data-impfile="${k}">Escolher arquivo (.xlsx ou .csv)</button><button class="btn q" data-imppaste="${k}">Colar do Excel</button></div>
+  ${S.impPaste===k?`<textarea id="impTxt" aria-label="Cole aqui as linhas copiadas do Excel" placeholder="Copie no Excel as linhas com o cabeçalho (Matrícula, Nome, ${inds.map(i=>esc(i.nome)).join(', ')}) e cole aqui"></textarea><div class="acts"><button class="btn pri" data-impler="${k}">Ler dados colados</button><button class="btn q" data-impcancel>Cancelar</button></div>`:''}</div>`;
+ return `<section class="sec card"><h3>Importar de planilha</h3><p class="sm mute" style="margin:0 0 12px">Uma linha por colaborador e uma coluna por indicador. Valem a <b>matrícula</b> (melhor) ou o <b>nome</b>. Sem coluna "Mês", vale o mês selecionado acima (${fm(S.mMes)}). Células vazias não mudam nada.</p>
+  <div class="imp">${box('meta','Importar metas','Atualiza só a meta; o realizado continua como está.')}${box('realizado','Importar realizado','Atualiza só o realizado; a meta continua como está.')}</div>
+  <input type="file" id="impIn" accept=".xlsx,.xls,.csv,.txt" class="sr" tabindex="-1" aria-label="Arquivo para importar">
+  <div id="impPrev">${P?impPreview(P):''}</div></section>`}
+function baixar(nome,txt){const url=URL.createObjectURL(new Blob(['\uFEFF'+txt],{type:'text/csv;charset=utf-8'}));const l=document.createElement('a');l.href=url;l.download=nome;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}
+function impModelo(kind){const inds=indsFor(S.mEq),cols=S.colabs.filter(c=>c.ativo!==false&&c.equipe===S.mEq).sort((a,b)=>a.nome.localeCompare(b.nome));
+ const q=v=>{v=String(v??'');return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+ const num=v=>v==null?'':String(v).replace('.',',');
+ const L=[['Matrícula','Nome',...inds.map(i=>i.nome)].map(q).join(';'),...cols.map(c=>[c.matricula||'',c.nome,...inds.map(i=>num(resOf(c.id,S.mMes,i.id)?.[kind]))].map(q).join(';'))];
+ baixar(`modelo-${KIND[kind]}-${nrm(eqNome(S.mEq)).replace(/ /g,'-')}-${S.mMes}.csv`,L.join('\r\n'));toast('Modelo baixado. Preencha no Excel e importe aqui (pode salvar como .xlsx ou .csv).')}
+function lerCSV(txt){txt=txt.replace(/^\uFEFF/,'');const first=txt.split(/\r?\n/).find(l=>l.trim())||'';const sep=[['\t',(first.match(/\t/g)||[]).length],[';',(first.match(/;/g)||[]).length],[',',(first.match(/,/g)||[]).length]].sort((a,b)=>b[1]-a[1])[0][0];
+ const rows=[];let row=[],cur='',q=false;for(let i=0;i<txt.length;i++){const ch=txt[i];
+  if(q){if(ch==='"'){if(txt[i+1]==='"'){cur+='"';i++}else q=false}else cur+=ch}
+  else if(ch==='"'&&cur==='')q=true;else if(ch===sep){row.push(cur);cur=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&txt[i+1]==='\n')i++;row.push(cur);rows.push(row);row=[];cur=''}else cur+=ch}
+ if(cur!==''||row.length){row.push(cur);rows.push(row)}return rows.filter(r=>r.some(c=>String(c).trim()!==''))}
+function carregaScript(src){return new Promise((ok,err)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=err;document.head.appendChild(s)})}
+async function xlsxLib(){if(window.XLSX)return window.XLSX;for(const src of ['xlsx.full.min.js','vendor/xlsx.full.min.js','https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js']){try{await carregaScript(src);if(window.XLSX)return window.XLSX}catch(e){}}throw new Error('xlsx')}
+async function lerArquivo(file){const nome=file.name.toLowerCase();
+ if(/\.(xlsx|xls)$/.test(nome)){let X;try{X=await xlsxLib()}catch(e){throw new Error('Não foi possível abrir arquivos do Excel aqui. Salve a planilha como CSV e importe de novo.')}
+  const wb=X.read(await file.arrayBuffer(),{type:'array',cellDates:true});const ws=wb.Sheets[wb.SheetNames[0]];return X.utils.sheet_to_json(ws,{header:1,raw:true,defval:''}).filter(r=>r.some(c=>String(c).trim()!==''))}
+ const buf=await file.arrayBuffer();let txt=new TextDecoder('utf-8').decode(buf);if(txt.includes('\uFFFD'))txt=new TextDecoder('windows-1252').decode(buf);return lerCSV(txt)}
+function numBR(v){if(v==null)return null;if(typeof v==='number')return isFinite(v)?v:null;let t=String(v).trim().replace(/R\$|%|\s/gi,'');if(!t)return null;
+ if(t.includes(','))t=t.replace(/\./g,'').replace(',','.');else if((t.match(/\./g)||[]).length>1)t=t.replace(/\./g,'');else if(/^\d{1,3}\.\d{3}$/.test(t))t=t.replace('.','');const n=Number(t);return isFinite(n)?n:NaN}
+function perBR(v){if(v==null||v==='')return null;if(v instanceof Date&&!isNaN(v))return `${v.getFullYear()}-${String(v.getMonth()+1).padStart(2,'0')}`;
+ if(typeof v==='number'&&v>20000){const d=new Date(Math.round((v-25569)*864e5));return `${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,'0')}`}
+ const t=nrm(v);let m;if((m=t.match(/^(\d{4}) (\d{1,2})(?: \d{1,2})?$/)))return `${m[1]}-${m[2].padStart(2,'0')}`;
+ if((m=t.match(/^(?:\d{1,2} )?(\d{1,2}) (\d{4})$/)))return `${m[2]}-${m[1].padStart(2,'0')}`;
+ const MS=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];if((m=t.match(/^([a-z]{3})[a-z]* (\d{2,4})$/))){const i=MS.indexOf(m[1]);if(i>=0)return `${m[2].length===2?'20'+m[2]:m[2]}-${String(i+1).padStart(2,'0')}`}
+ return 'invalido'}
+function impAnalisa(kind,rows){if(rows.length<2)throw new Error('A planilha precisa ter o cabeçalho e pelo menos uma linha.');
+ const H=rows[0].map(nrm),ix=(...ks)=>H.findIndex(h=>ks.includes(h));
+ const iMat=ix('matricula','mat','re','registro'),iNome=ix('nome','colaborador','funcionario','nome do colaborador'),iMes=ix('mes','periodo','competencia','mes ano','mes referencia','referencia');
+ const iInd=ix('indicador'),iVal=ix('valor',kind,kind==='realizado'?'real':'meta');
+ if(iMat<0&&iNome<0)throw new Error('Não encontrei a coluna "Matrícula" nem a coluna "Nome" no cabeçalho.');
+ const byMat=new Map(S.colabs.filter(c=>c.matricula).map(c=>[nrm(c.matricula),c])),byNome=new Map();for(const c of [...S.colabs].sort((a,b)=>(b.ativo!==false)-(a.ativo!==false)))if(!byNome.has(nrm(c.nome)))byNome.set(nrm(c.nome),c);
+ const indDe=t=>{const n=nrm(t);return S.inds.find(i=>nrm(i.nome)===n||nrm(i.id)===n)};
+ const longo=iInd>=0&&iVal>=0;const colsInd=[];const ignoradas=[];
+ if(!longo)rows[0].forEach((h,j)=>{if([iMat,iNome,iMes].includes(j)||!String(h).trim())return;const ind=indDe(h);if(ind)colsInd.push([j,ind]);else ignoradas.push(String(h).trim())});
+ if(!longo&&!colsInd.length)throw new Error('Nenhuma coluna bate com os indicadores cadastrados ('+S.inds.map(i=>i.nome).join(', ')+'). Use o modelo para conferir os nomes.');
+ const out=[],semColab=new Set(),semInd=new Set(),invalidos=[];let vazios=0;
+ rows.slice(1).forEach((r,n)=>{const linha=n+2;const mat=iMat>=0?nrm(r[iMat]):'',nome=iNome>=0?String(r[iNome]??'').trim():'';
+  const c=(mat&&byMat.get(mat))||(nome&&byNome.get(nrm(nome)));if(!c){if(mat||nome)semColab.add(nome||String(r[iMat]));return}
+  let per=iMes>=0?perBR(r[iMes]):null;if(per==='invalido'){invalidos.push(`linha ${linha}: mês "${r[iMes]}"`);return}per=per||S.mMes;
+  const add=(ind,raw)=>{if(raw==null||String(raw).trim()===''){vazios++;return}const v=numBR(raw);if(v==null){vazios++;return}if(isNaN(v)){invalidos.push(`linha ${linha}: "${raw}" em ${ind.nome}`);return}out.push({c,per,ind,v})};
+  if(longo){const ind=indDe(r[iInd]);if(!ind){if(String(r[iInd]).trim())semInd.add(String(r[iInd]).trim());return}add(ind,r[iVal])}else colsInd.forEach(([j,ind])=>add(ind,r[j]))});
+ const m=new Map();for(const x of out)m.set(x.c.id+'|'+x.per+'|'+x.ind.id,x);
+ return {kind,itens:[...m.values()],semColab:[...semColab],semInd:[...semInd],ignoradas,invalidos,vazios}}
+function impPreview(P){const L=P.itens,meses=[...new Set(L.map(x=>x.per))].sort();
+ const muda=L.filter(x=>{const r=resOf(x.c.id,x.per,x.ind.id);return (r?.[P.kind]??null)!==x.v});
+ return `<div class="prevw" role="region" aria-label="Prévia da importação"><h3 style="font-size:18px;margin-bottom:8px">Prévia: importar ${KIND[P.kind]}</h3>
+  <p style="margin:0 0 6px" class="ok"><b>${L.length} valor${L.length===1?'':'es'}</b> de <b>${new Set(L.map(x=>x.c.id)).size} colaborador${new Set(L.map(x=>x.c.id)).size===1?'':'es'}</b> · ${meses.map(fm).join(', ')||'—'} · ${muda.length} mudança${muda.length===1?'':'s'} em relação ao que já está salvo.</p>
+  ${P.semColab.length?`<p class="bad sm" style="margin:4px 0">Não encontrei no cadastro (ignorados): ${P.semColab.slice(0,12).map(esc).join(', ')}${P.semColab.length>12?' e mais '+(P.semColab.length-12):''}</p>`:''}
+  ${P.semInd.length||P.ignoradas.length?`<p class="bad sm" style="margin:4px 0">Colunas ou indicadores que não reconheci (ignorados): ${[...P.ignoradas,...P.semInd].map(esc).join(', ')}</p>`:''}
+  ${P.invalidos.length?`<p class="bad sm" style="margin:4px 0">Valores que não entendi (ignorados): ${P.invalidos.slice(0,8).map(esc).join('; ')}${P.invalidos.length>8?' e mais '+(P.invalidos.length-8):''}</p>`:''}
+  ${L.length?`<div class="scroll" style="margin-top:10px"><table><thead><tr><th>Colaborador</th><th>Mês</th><th>Indicador</th><th>Atual</th><th>Novo</th></tr></thead><tbody>${muda.slice(0,15).map(x=>{const r=resOf(x.c.id,x.per,x.ind.id);return `<tr><td>${esc(x.c.nome)}</td><td>${fm(x.per)}</td><td>${esc(x.ind.nome)}</td><td class="mute">${fmtInd(x.ind,r?.[P.kind])}</td><td><b>${fmtInd(x.ind,x.v)}</b></td></tr>`}).join('')}</tbody></table></div>${muda.length>15?`<p class="sm mute">… e mais ${muda.length-15} mudança${muda.length-15>1?'s':''}.</p>`:''}`:''}
+  <div class="acts" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">${muda.length?`<button class="btn pri" data-impgo>Importar ${muda.length} valor${muda.length===1?'':'es'}</button>`:'<span class="mute">Nada novo para importar.</span>'}<button class="btn q" data-impcancel>Cancelar</button></div></div>`}
+async function impAplica(btn){const P=S.imp;if(!P)return;const muda=P.itens.filter(x=>(resOf(x.c.id,x.per,x.ind.id)?.[P.kind]??null)!==x.v);if(!muda.length)return;
+ const now=new Date().toISOString();const rows=muda.map(x=>({colaborador_id:x.c.id,periodo:x.per,indicador_id:x.ind.id,[P.kind]:x.v,atualizado_por:S.me,atualizado_em:now}));
+ btn.disabled=true;try{for(let i=0;i<rows.length;i+=500)await sbx(sb.from('resultados').upsert(rows.slice(i,i+500),{onConflict:'colaborador_id,periodo,indicador_id'}));
+  const meses=[...new Set(rows.map(r=>r.periodo))];S.imp=null;S.impPaste=null;if(meses.length===1)S.mMes=meses[0];S.mDirty=false;await reload();render();toast(`${rows.length} valor${rows.length>1?'es':''} de ${KIND[P.kind]} importado${rows.length>1?'s':''}.`)}
+ catch(e){btn.disabled=false;toast(errMsg(e,'Não foi possível importar.'))}}
+async function impDe(kind,fonte){try{const rows=typeof fonte==='string'?lerCSV(fonte):await lerArquivo(fonte);S.imp=impAnalisa(kind,rows);$('#impPrev').innerHTML=impPreview(S.imp);$('#impPrev').scrollIntoView({block:'nearest'});$('#impPrev button')?.focus()}
+ catch(e){S.imp=null;$('#impPrev').innerHTML='';toast(e.message&&e.message.length<220?e.message:'Não foi possível ler a planilha.')}}
 
 /* ================= LEMBRETES ================= */
 function lembMsg(c,p){const n=diasAte(p.prazo),link=location.origin+location.pathname;
@@ -1053,7 +1132,7 @@ function render(){
 function refresh(){
  if(!S.ready)return;
  if(S.mode==='colab'){if(!document.activeElement?.closest('.fbc .in,.pac')&&!$('#afrm'))render();return}
- const busy=document.activeElement?.closest('#cfrm,#kfrm,#efrm,#ufrm,#tfrm,#ifrm,#mtab');
+ const busy=document.activeElement?.closest('#cfrm,#kfrm,#efrm,#ufrm,#tfrm,#ifrm,#mtab,.imp,#impPrev');
  if(S.view!=='novo'&&!busy&&!(S.view==='metas'&&S.mDirty)){if(S.view==='historico'&&$('#htab')){const L=filtered();$('#htab').innerHTML=histTable(L);$('#hcount').textContent=L.length+' registro'+(L.length===1?'':'s')}else render()}
  if(S.detail&&!document.activeElement?.closest('#sheet select'))openDetail(S.detail,true);
  else if(S.autoDetail&&$('#sheet').classList.contains('on')){const pn=$('#sheet .pn'),y=pn.scrollTop;$('#sheetBody').innerHTML=autoDetailHTML(S.autoDetail.cid,S.autoDetail.id);pn.scrollTop=y}
@@ -1102,6 +1181,12 @@ document.addEventListener('click',async e=>{
  else if(d.acaoup)atualizaAcao(d.acaoup,d.ac,d.k,t);
  else if(d.lemb)openLemb(d.lemb,d.ac);
  else if('msave' in d)metaSalvar(t);
+ else if(d.impmodelo)impModelo(d.impmodelo);
+ else if(d.impfile){if(S.mDirty){toast('Salve ou descarte as alterações da tabela antes de importar.');return}S.impKind=d.impfile;$('#impIn').click()}
+ else if(d.imppaste){S.impPaste=d.imppaste;S.imp=null;render();$('#impTxt')?.focus()}
+ else if(d.impler){const v=$('#impTxt')?.value||'';if(!v.trim()){toast('Cole as linhas copiadas do Excel.');return}if(S.mDirty){toast('Salve ou descarte as alterações da tabela antes de importar.');return}impDe(d.impler,v)}
+ else if('impcancel' in d){S.imp=null;S.impPaste=null;render()}
+ else if('impgo' in d)impAplica(t);
  else if('mcopy' in d){const ant=mesAnt(S.mMes);let n=0;document.querySelectorAll('#mtab input.mi[data-k="meta"]').forEach(x=>{if(x.value!=='')return;const r=S.res.find(q=>q.colaborador_id===x.dataset.c&&q.periodo===ant&&q.indicador_id===x.dataset.i);if(r?.meta!=null){x.value=r.meta;metaLive(x);n++}});toast(n?`${n} meta${n>1?'s':''} copiada${n>1?'s':''} de ${fm(ant)}. Confira e clique em Salvar.`:`Nada para copiar de ${fm(ant)}.`)}
  else if(d.bulk){const i=S.inds.find(x=>x.id===d.bulk);const v=await askText(`Meta de ${i.nome} para todos (${fm(S.mMes)})`,'');if(v==null||v==='')return;const n=+String(v).replace(/\./g,'').replace(',','.');if(isNaN(n)){toast('Digite um número.');return}
   document.querySelectorAll(`#mtab input.mi[data-i="${CSS.escape(i.id)}"][data-k="meta"]`).forEach(x=>{x.value=n;metaLive(x)});toast('Meta preenchida para todos. Clique em Salvar.')}
@@ -1152,6 +1237,7 @@ document.addEventListener('change',async e=>{
   if(t.id==='fIni'||t.id==='fFim'){const a=collect();refillAuto('#frm',a.colaboradorId,a.periodoIni,a.periodoFim,false)}
   live();saveDraft();return}
  if(t.closest('#afrm')){if(t.id==='aIni'||t.id==='aFim'){const f=$('#afrm');refillAuto('#afrm',S.perfil?.colaboradorId,f.elements.periodoIni.value,f.elements.periodoFim.value,true)}liveAuto();saveAutoDraft();return}
+ if(t.id==='impIn'){const f=t.files?.[0];t.value='';if(f)impDe(S.impKind||'meta',f);return}
  if(t.id==='fotoIn'){salvaFoto(t.files?.[0]);t.value='';return}
  if(t.name==='tema'&&t.closest('#sheet')){aplicaTema(t.value);return}
  if(t.id==='mMes'||t.id==='mEq'){if(S.mDirty&&!await ask('Descartar alterações?','Há metas e resultados não salvos neste mês.','Descartar')){t.value=t.id==='mMes'?S.mMes:S.mEq;return}S.mDirty=false;if(t.id==='mMes')S.mMes=t.value||mesAtual();else S.mEq=t.value;render();return}
